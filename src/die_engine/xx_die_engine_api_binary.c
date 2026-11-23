@@ -995,8 +995,10 @@ bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, i
     xx_io_device *pFile = pEngine->device;
     xx_pe_inspection *pPE = &pEngine->pe;
     xx_memory_map *pMap = pEngine->pMap;
-    xx_memory_map_lookup_t addressLookup = (pEngine->bHasPE || pMap->file_type == XX_FILE_TYPE_NE) ? XX_MEMORY_MAP_LOOKUP_LAST_PHYSICAL
-                                                                                         : XX_MEMORY_MAP_LOOKUP_FIRST_MATCH;
+    xx_memory_map_lookup_t addressLookup = (pEngine->bHasPE || pMap->file_type == XX_FILE_TYPE_NE || pMap->file_type == XX_FILE_TYPE_LE ||
+                                            pMap->file_type == XX_FILE_TYPE_LX)
+                                               ? XX_MEMORY_MAP_LOOKUP_LAST_PHYSICAL
+                                               : XX_MEMORY_MAP_LOOKUP_FIRST_MATCH;
     /* NE's script base is zero even though its segmented map starts at
      * 0x10000. XNE's module address and Binary_Script's RVA base differ.
      * The same holds for the DOS script map: XMSDOS's module address is
@@ -1042,7 +1044,12 @@ bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, i
 
             if (pEngine->bHasPE && (pPE->nOverlaySize > 0)) {
                 bResult = die_engine_signature_compare(pEngine, pPE->nOverlayOffset + nOffset, pSignature, 2, pPE->nOverlayOffset);
-            } else if (has_legacy_script_map(pMap)) {
+            } else if (pEngine->bHasElf && (pEngine->elf.nOverlaySize > 0)) {
+                /* Same overlay as ELF getOverlayOffset/getOverlaySize/isOverlayPresent */
+                if (nOffset <= INT64_MAX - pEngine->elf.nOverlayOffset) {
+                    bResult = die_engine_signature_compare(pEngine, pEngine->elf.nOverlayOffset + nOffset, pSignature, 2, pEngine->elf.nOverlayOffset);
+                }
+            } else if (has_map_overlay(pMap)) {
                 cd_i64 nOverlay = legacy_overlay_offset(pMap);
                 if (nOverlay >= 0 && nOffset <= INT64_MAX - nOverlay) {
                     bResult = die_engine_signature_compare(pEngine, nOverlay + nOffset, pSignature, 2, nOverlay);
@@ -1412,7 +1419,7 @@ bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, i
             return true;
 
         case A_getOverlayOffset:
-            if (has_legacy_script_map(pMap)) {
+            if (has_map_overlay(pMap)) {
                 *pResult = js_num((double)legacy_overlay_offset(pMap));
                 return true;
             }
@@ -1425,7 +1432,7 @@ bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, i
             return true;
 
         case A_getOverlaySize:
-            if (has_legacy_script_map(pMap)) {
+            if (has_map_overlay(pMap)) {
                 cd_i64 nOverlay = legacy_overlay_offset(pMap);
                 *pResult = js_num((double)(nOverlay >= 0 ? pMap->binary_size - nOverlay : 0));
                 return true;
@@ -1439,7 +1446,7 @@ bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, i
             return true;
 
         case A_isOverlayPresent:
-            if (has_legacy_script_map(pMap)) {
+            if (has_map_overlay(pMap)) {
                 cd_i64 nOverlay = legacy_overlay_offset(pMap);
                 *pResult = js_bool(nOverlay >= 0 && nOverlay < pMap->binary_size);
                 return true;
@@ -1453,8 +1460,9 @@ bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, i
             return true;
 
         case A_getAddressOfEntryPoint:
-            if (has_legacy_script_map(pMap)) {
-                *pResult = js_num((double)pMap->entry_point_address);
+            /* Binary_Script returns the XADDR as qint64: no entry is -1 */
+            if (has_map_overlay(pMap)) {
+                *pResult = js_num((double)(cd_i64)pMap->entry_point_address);
                 return true;
             }
             *pResult = js_num((double)(pEngine->bHasPE ? pPE->nEntryPointAddress : 0));
