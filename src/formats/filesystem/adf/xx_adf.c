@@ -195,6 +195,7 @@ typedef struct adf_frame_s {
     uint32_t table[ADF_HT_SIZE];
     uint32_t slot; /**< Next hash slot to start. */
     uint32_t next; /**< Next entry on the current chain, 0 if none. */
+    uint32_t prior; /**< Entry whose chain field gave @c next, 0 for a table slot. */
 } adf_frame;
 
 /* ---------------------------------------------------------------------- */
@@ -837,6 +838,7 @@ static void adf_load_table(adf_frame *frame, const uint8_t *block)
     for (index = 0U; index < ADF_HT_SIZE; ++index) frame->table[index] = xx_data_get_u32(block + ADF_OFF_TABLE + index * 4U, 4, 0, true);
     frame->slot = 0U;
     frame->next = 0U;
+    frame->prior = 0U;
 }
 
 /* ---------------------------------------------------------------------- */
@@ -932,6 +934,88 @@ static uint32_t adf_mod_size(const uint8_t *mod, size_t limit)
         }
     }
     if (notes == 0U || bad * 100U > cells) return 0U;
+    return size;
+}
+
+/* ---- SoundTracker modules ----
+ * The 15-instrument module of the SoundTracker family (1987-1989) is the
+ * same layout without a tag: title, 15 sample headers, the song length at
+ * 470, one byte, the pattern table at 472, patterns from 600.  With no tag
+ * to find it by, every rule must hold:
+ *   - the title and all 15 sample names are plain ASCII or zero bytes;
+ *   - every sample: finetune byte 0, volume <= 64, at most 0x8000 words, the
+ *     loop inside the sample (its start counted in bytes or in words);
+ *   - at least one sample, song length 1..128, pattern numbers <= 63, and
+ *     the highest number lies inside the song, so the entries behind the
+ *     song's end cannot change the size;
+ *   - the module ends inside the image;
+ *   - pattern cells: sample number <= 15, period 0 or within 8 of a
+ *     ProTracker period, at most 1% of the cells wrong, at least 16 notes.
+ * Measured on the 3,117 TOSEC images left without a filesystem: 378 modules
+ * on 163 disks, all of which libopenmpt loads. */
+#define ADF_ST_SAMPLES 15U
+#define ADF_ST_LENGTH 470U
+#define ADF_ST_TABLE 472U
+#define ADF_ST_HEADER 600U
+/** Pattern cells all SoundTracker checks on one image may read. */
+#define ADF_ST_WORK UINT32_C(0x2000000)
+
+static bool adf_st_text(const uint8_t *text, size_t size)
+{
+    size_t index;
+    for (index = 0U; index < size; ++index) {
+        if (text[index] != 0U && (text[index] < 0x20U || text[index] > 0x7EU)) return false;
+    }
+    return true;
+}
+
+/* Byte size of the SoundTracker module that starts at @p mod, 0 when it is
+ * not one.  @p limit is the number of bytes left in the image. */
+static uint32_t adf_st_size(const uint8_t *mod, size_t limit, uint32_t *work)
+{
+    uint32_t samples = 0U, size, cells, index, bad = 0U, notes = 0U;
+    unsigned used = 0U, patterns = 0U, inside = 0U, length;
+    if (limit < ADF_ST_HEADER) return 0U;
+    length = mod[ADF_ST_LENGTH];
+    if (length < 1U || length > 128U) return 0U;
+    for (index = 0U; index < 128U; ++index) {
+        unsigned number = mod[ADF_ST_TABLE + index];
+        if (number > 63U) return 0U;
+        if (number > patterns) patterns = number;
+        if (index < length && number > inside) inside = number;
+    }
+    if (inside != patterns || !adf_st_text(mod, ADF_MOD_TITLE)) return 0U;
+    for (index = 0U; index < ADF_ST_SAMPLES; ++index) {
+        const uint8_t *sample = mod + ADF_MOD_TITLE + ADF_MOD_SAMPLE * index;
+        uint32_t words = ((uint32_t)sample[22] << 8) | sample[23];
+        uint32_t start = ((uint32_t)sample[26] << 8) | sample[27];
+        uint32_t loop = ((uint32_t)sample[28] << 8) | sample[29];
+        if (!adf_st_text(sample, 22U) || sample[24] != 0U || sample[25] > 64U || words > 0x8000U) return 0U;
+        if (loop > 1U && start + loop * 2U > words * 2U + 2U && start + loop > words + 1U) return 0U;
+        if (words > 1U) ++used;
+        samples += words * 2U;
+    }
+    if (used == 0U || (limit >= ADF_MOD_HEADER && adf_mod_tag(mod + ADF_MOD_TAG))) return 0U; /* a ProTracker module is not one */
+    ++patterns;
+    size = ADF_ST_HEADER + (uint32_t)patterns * ADF_MOD_PATTERN + samples;
+    if ((size_t)size > limit) return 0U;
+    cells = (uint32_t)patterns * (ADF_MOD_PATTERN / 4U);
+    if (*work > ADF_ST_WORK) return 0U;
+    *work += cells;
+    for (index = 0U; index < cells; ++index) {
+        const uint8_t *cell = mod + ADF_ST_HEADER + (size_t)index * 4U;
+        unsigned period;
+        if (cell[0] & 0xF0U) {
+            ++bad;
+            continue;
+        }
+        period = ((unsigned)cell[0] << 8) | cell[1];
+        if (period != 0U) {
+            ++notes;
+            if (!adf_mod_period_ok(period)) ++bad;
+        }
+    }
+    if (notes < 16U || bad * 100U > cells) return 0U;
     return size;
 }
 
@@ -1335,7 +1419,7 @@ static size_t adf_crunch_name(char *raw, const uint8_t *plain, uint32_t size, ui
 }
 
 /* List what can be recovered from a DD/HD floppy image without a root
- * block: ProTracker modules ("<title>.mod"), OctaMED modules ("<song
+ * block: ProTracker and SoundTracker modules ("<title>.mod"), OctaMED modules ("<song
  * name>.med" or "med_<offset>.med"), Amiga load files
  * ("program_<offset>", no extension, as on the Amiga), IFF files (named
  * by their NAME chunk or "<kind>_<offset>", with .iff/.8svx/.anim/...) and
@@ -1354,8 +1438,8 @@ static bool adf_carve(Abstractformat *format, adf_stream *stream, adf_names *nam
     uint8_t *image;
     uint32_t *hunks = NULL;
     adfc_state crunch_state;
-    size_t at, limit, next_mod = 0U, next_hunk = 0U, next_iff = 0U, next_crunch = 0U, next_med = 0U;
-    uint32_t med_work = 0U;
+    size_t at, limit, next_mod = 0U, next_hunk = 0U, next_iff = 0U, next_crunch = 0U, next_med = 0U, next_st = 0U;
+    uint32_t med_work = 0U, st_work = 0U;
     bool found = false, failed = false, stop = false;
     if (!format || !format->device || format->base_address < 0) return false;
     total = xx_io_total_size(format->device);
@@ -1403,6 +1487,14 @@ static bool adf_carve(Abstractformat *format, adf_stream *stream, adf_names *nam
             (length = adf_mod_size(image + at - ADF_MOD_TAG, limit - (at - ADF_MOD_TAG))) != 0U) {
             start = (uint32_t)(at - ADF_MOD_TAG);
             next_mod = (size_t)start + length;
+            name_size = adf_mod_name(raw, image + start, start);
+        }
+        /* A SoundTracker module has no tag: the scan stands on its song
+         * length byte, and zero bytes end the check at once. */
+        if (length == 0U && byte <= 128U && byte != 0U && at >= ADF_ST_LENGTH && at - ADF_ST_LENGTH >= next_st && at - ADF_ST_LENGTH >= next_mod &&
+            (length = adf_st_size(image + at - ADF_ST_LENGTH, limit - (at - ADF_ST_LENGTH), &st_work)) != 0U) {
+            start = (uint32_t)(at - ADF_ST_LENGTH);
+            next_st = (size_t)start + length;
             name_size = adf_mod_name(raw, image + start, start);
         }
         if (length == 0U && byte == 'M' && at >= next_med) {
@@ -1495,7 +1587,7 @@ static bool adf_parse(Abstractformat *format, adf_stream **result, xx_pd_struct 
     while (depth != 0U) {
         adf_frame *frame = &frames[depth - 1U];
         adf_member member;
-        uint32_t number, secondary, hash = 0U;
+        uint32_t number, secondary, parent, hash = 0U;
         char *leaf = NULL;
         if ((++steps & 0xFFUL) == 0UL && pd && xx_pd_is_stopped(pd)) goto done;
         if (frame->next == 0U) {
@@ -1505,13 +1597,19 @@ static bool adf_parse(Abstractformat *format, adf_stream **result, xx_pd_struct 
                 continue;
             }
             frame->next = frame->table[frame->slot++];
+            frame->prior = 0U;
         }
         number = frame->next;
         frame->next = 0U;
-        if (!adf_pointer_ok(&stream->volume, number) || !adf_visit(visited, number) || !adf_read_block(&stream->volume, number, block) || !adf_entry_ok(block, number) ||
-            xx_data_get_u32(block + ADF_OFF_PARENT, 4, 0, true) != frame->block)
+        if (!adf_pointer_ok(&stream->volume, number) || !adf_visit(visited, number) || !adf_read_block(&stream->volume, number, block) || !adf_entry_ok(block, number))
             continue;
+        /* The parent field names the directory.  One mastering tool wrote
+         * the entry before it on the hash chain there instead (Putty, System
+         * 3, 1992: every chained entry of the root); that is taken too. */
+        parent = xx_data_get_u32(block + ADF_OFF_PARENT, 4, 0, true);
+        if (parent != frame->block && (frame->prior == 0U || parent != frame->prior)) continue;
         frame->next = xx_data_get_u32(block + ADF_OFF_HASH_CHAIN, 4, 0, true);
+        frame->prior = number;
         xx_mem_zero(&member, sizeof(member));
         member.header = number;
         member.parent = frame->member;
@@ -1654,7 +1752,7 @@ static bool adf_sink_put(adf_sink *sink, const uint8_t *data, size_t size)
  * way.  The files have every block checksummed and owned and add up to the
  * header's byte size.  Reference tools differ here: amitools refuses the
  * sequence number, ADFlib follows the next links and writes an empty file. */
-static bool adf_copy_file(const adf_volume *volume, uint32_t header, uint64_t expected, adf_sink *sink, xx_pd_struct *pd)
+static bool adf_copy_table(const adf_volume *volume, uint32_t header, uint64_t expected, adf_sink *sink, xx_pd_struct *pd)
 {
     uint8_t table[ADF_BSIZE];
     uint8_t data[ADF_BSIZE];
@@ -1716,6 +1814,59 @@ static bool adf_copy_file(const adf_volume *volume, uint32_t header, uint64_t ex
             return false;
     }
     return adf_sink_flush(sink);
+}
+
+/* Copy the bytes of an OFS file by its chain of data blocks instead of its
+ * block table: from the header's first-data field along each block's next
+ * field.  Nothing is taken on trust here.  Every block must be a checksummed
+ * data block that names this header and carries the sequence number of its
+ * position, the chain must end with a next field of 0, and the sizes must add
+ * up to exactly the header's byte size.  The rising sequence number bounds
+ * the walk. */
+static bool adf_copy_chain(const adf_volume *volume, uint32_t header, uint64_t expected, adf_sink *sink, xx_pd_struct *pd)
+{
+    uint8_t data[ADF_BSIZE];
+    uint64_t remaining;
+    uint32_t sequence = 0U, pointer;
+    if (volume->ffs || !adf_file_header_ok(volume, header, data)) return false;
+    pointer = xx_data_get_u32(data + 16U, 4, 0, true);
+    remaining = xx_data_get_u32(data + ADF_OFF_BYTE_SIZE, 4, 0, true);
+    if (remaining != expected || remaining == 0U || remaining > (uint64_t)volume->blocks * ADF_OFS_PAYLOAD) return false;
+    while (remaining != 0U) {
+        uint32_t size;
+        if ((sequence & 0xFFU) == 0xFFU && pd && xx_pd_is_stopped(pd)) return false;
+        if (++sequence > volume->blocks || !adf_pointer_ok(volume, pointer) || pointer == volume->root || pointer == header || !adf_read_block(volume, pointer, data))
+            return false;
+        size = xx_data_get_u32(data + 12U, 4, 0, true);
+        if (xx_data_get_u32(data, 4, 0, true) != ADF_T_DATA || xx_data_get_u32(data + 4U, 4, 0, true) != header ||
+            xx_data_get_u32(data + 8U, 4, 0, true) != sequence || size == 0U || size > ADF_OFS_PAYLOAD || (uint64_t)size > remaining || !adf_checksum_ok(data))
+            return false;
+        if (!adf_sink_put(sink, data + ADF_OFS_HEADER, (size_t)size)) return false;
+        remaining -= size;
+        pointer = xx_data_get_u32(data + 16U, 4, 0, true);
+    }
+    if (pointer != 0U) return false;
+    return adf_sink_flush(sink);
+}
+
+/* Copy (or, with a sink that has no device, verify) one file.  The block
+ * table is tried first and decides whenever it reads.  When it does not, an
+ * OFS file is read by its chain of data blocks if that chain proves itself
+ * (adf_copy_chain).  That is the state a link virus leaves: it puts its own
+ * blocks in front of the file, raises the byte size and repoints the
+ * header's first-data field, and leaves the table as it was, so the table
+ * comes up short by the added blocks ("[v Smily Cancer]" disks in TOSEC).
+ * ADFlib reads such a file the same way.  A volume without a root block
+ * keeps to the table.  Each way is verified in full before a byte is
+ * written, so a way that does not verify writes nothing. */
+static bool adf_copy_file(const adf_volume *volume, uint32_t header, uint64_t expected, adf_sink *sink, xx_pd_struct *pd)
+{
+    adf_sink probe;
+    xx_mem_zero(&probe, sizeof(probe));
+    if (adf_copy_table(volume, header, expected, &probe, pd)) return sink->device ? adf_copy_table(volume, header, expected, sink, pd) : true;
+    if (volume->ffs || volume->carved || (pd && xx_pd_is_stopped(pd))) return false;
+    if (!adf_copy_chain(volume, header, expected, &probe, pd)) return false;
+    return sink->device ? adf_copy_chain(volume, header, expected, sink, pd) : true;
 }
 
 /* Copy one carved run of bytes. */

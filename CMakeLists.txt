@@ -154,6 +154,19 @@ if(XXFC_MSVC_ARM64 AND XXFC_STATIC_NO_CRT AND XXFC_HAS_STATIC_TARGET)
     add_library(xxfclib::no_crt_runtime ALIAS xxfclib_no_crt_runtime)
 endif()
 
+# Hosted MSVC executables (/MD) import memcpy/memset/strchr/... from
+# VCRUNTIME140.dll, the Visual C++ redistributable. Linking this OBJECT target
+# into an executable (together with xxfclib) defines them on top of xx_rt_*,
+# so the image depends only on Windows DLLs and the UCRT. An object is used
+# because it beats the import library; an archive member would not. The
+# program must not use __try/__except (SQLite: SQLITE_OMIT_SEH).
+if(MSVC)
+    add_library(xxfclib_vcruntime_free OBJECT src/rt/platforms/xx_rt_vcruntime_windows.c)
+    target_include_directories(xxfclib_vcruntime_free PRIVATE include)
+    target_compile_definitions(xxfclib_vcruntime_free PRIVATE XXFC_STATIC)
+    add_library(xxfclib::vcruntime_free ALIAS xxfclib_vcruntime_free)
+endif()
+
 # Source files
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xxfclib_codepages.cmake")
 option(XXFC_BUILD_CODEPAGE_TESTS "Build portable codepage callback tests" OFF)
@@ -369,6 +382,8 @@ set(XXFCLIB_PUBLIC_HEADERS
     include/xxfclib/js/xx_js.h
     include/xxfclib/js/xx_js_debug.h
     include/xxfclib/memory/xx_memory.h
+    include/xxfclib/memory/xx_arena.h
+    include/xxfclib/memory/xx_mem_array.h
     include/xxfclib/formats/xx_memory_map.h
     include/xxfclib/strings/xx_string.h
     include/xxfclib/strings/xx_strings_scan.h
@@ -383,10 +398,14 @@ set(XXFCLIB_PUBLIC_HEADERS
     include/xxfclib/data/xx_data.h
     include/xxfclib/formats/xx_data_signature.h
     include/xxfclib/list/xx_list.h
+    include/xxfclib/list/xx_u64_set.h
     include/xxfclib/threads/xx_threads.h
     include/xxfclib/threads/xx_thread_pool.h
     include/xxfclib/threads/xx_parallel.h
     include/xxfclib/sort/xx_sort.h
+    include/xxfclib/sort/xx_sort_u32.h
+    include/xxfclib/json/xx_json_writer.h
+    include/xxfclib/buf/xx_buf_text.h
     include/xxfclib/var/xx_var.h
     include/xxfclib/global/xx_global.h
     include/xxfclib/global/xx_settings_global.h
@@ -1206,6 +1225,9 @@ set(XXFCLIB_PUBLIC_HEADERS
     include/xxfclib/formats/science/matrix_market/xx_matrix_market.h
     include/xxfclib/formats/science/gromacs_gro/xx_gromacs_gro.h
     include/xxfclib/formats/executable/microsoft_msf/xx_microsoft_msf.h
+    include/xxfclib/formats/executable/microsoft_pdb/xx_microsoft_pdb.h
+    include/xxfclib/formats/executable/microsoft_pdb/xx_microsoft_pdb_def.h
+    include/xxfclib/formats/executable/microsoft_pdb/xx_microsoft_pdb_portable.h
     include/xxfclib/formats/executable/pef/xx_pef.h
     include/xxfclib/formats/other/rprj/xx_rprj.h
     include/xxfclib/formats/other/windows_registry_hive/xx_windows_registry_hive.h
@@ -1977,7 +1999,9 @@ set(XXFCLIB_SOURCES
     src/rt/xx_rt_fp.c
     src/rt/xx_rt_math.c
     src/buf/xx_buf.c
+    src/buf/xx_buf_text.c
     src/json/xx_json.c
+    src/json/xx_json_writer.c
     src/xml/xx_xml.c
     src/toml/xx_toml.c
     src/net/xx_domain_yx.c
@@ -2126,6 +2150,8 @@ set(XXFCLIB_SOURCES
     src/io/xx_io_process.c
     src/process/xx_process_structs.c
     src/memory/xx_memory.c
+    src/memory/xx_arena.c
+    src/memory/xx_mem_array.c
     src/memory/xx_memory_rt.c
     src/memory/platforms/xx_memory_sse2.c
     src/memory/platforms/xx_memory_avx2.c
@@ -2140,16 +2166,19 @@ set(XXFCLIB_SOURCES
     src/extractor/xx_extractor.c
     src/data/xx_pd.c
     src/data/xx_data_raw.c
+    src/data/xx_data_values.c
     src/data/xx_data_io.c
     src/global/platforms/xx_global_cpu.c
     src/data/platforms/xx_data_sse2.c
     src/data/platforms/xx_data_avx2.c
     src/data/platforms/xx_data_neon.c
     src/list/xx_list.c
+    src/list/xx_u64_set.c
     src/threads/xx_threads.c
     src/threads/xx_thread_pool.c
     src/threads/xx_parallel.c
     src/sort/xx_sort_list.c
+    src/sort/xx_sort_u32.c
     src/var/xx_var.c
     src/algo/crc/xx_crc.c
     src/algo/md5/xx_md5.c
@@ -2180,6 +2209,8 @@ set(XXFCLIB_SOURCES
     src/algo/adler32/platforms/xx_adler32_avx2.c
     src/algo/adler32/platforms/xx_adler32_neon.c
     src/algo/adler32/platforms/xx_adler32_arm_dotprod.c
+    src/algo/nchash/xx_nchash.c
+    src/algo/intmath/xx_intmath.c
     src/algo/lzfse/xx_lzfse.c
     src/algo/lzfse/xx_lzfse_enc.c
     src/algo/lzfse/xx_lzfse_encode_reference.c
@@ -2811,6 +2842,7 @@ set(XXFCLIB_SOURCES
     src/formats/archive/lzop/xx_lzop_extractor.c
     src/formats/firmware/srec/xx_srec.c
     src/formats/firmware/srec/xx_srec_extractor.c
+    src/formats/firmware/srec/xx_srec_writer.c
     src/formats/archive/dclraw/xx_dclraw.c
     src/formats/archive/dclraw/xx_dclraw_extractor.c
     src/formats/archive/xpak/xx_xpak.c
@@ -4003,6 +4035,8 @@ set(XXFCLIB_SOURCES
     src/formats/science/gromacs_gro/xx_gromacs_gro_extractor.c
     src/formats/executable/microsoft_msf/xx_microsoft_msf.c
     src/formats/executable/microsoft_msf/xx_microsoft_msf_extractor.c
+    src/formats/executable/microsoft_pdb/xx_microsoft_pdb.c
+    src/formats/executable/microsoft_pdb/xx_microsoft_pdb_portable.c
     src/formats/executable/pef/xx_pef.c
     src/formats/executable/pef/xx_pef_extractor.c
     src/formats/other/rprj/xx_rprj.c
@@ -5020,6 +5054,8 @@ set(XXFCLIB_SOURCES
     src/formats/other/gpgsigned/xx_gpgsigned_extractor.c
     src/formats/firmware/ihex/xx_ihex.c
     src/formats/firmware/ihex/xx_ihex_extractor.c
+    src/formats/firmware/ihex/xx_ihex_writer.c
+    src/formats/patch/ips/xx_ips.c
     src/formats/archive/kwaj/xx_kwaj.c
     src/formats/archive/kwaj/xx_kwaj_extractor.c
     src/formats/archive/lbr/xx_lbr.c
