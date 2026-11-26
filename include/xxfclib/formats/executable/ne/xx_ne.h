@@ -13,7 +13,7 @@ extern "C" {
 
 #define XX_NE_SIGNATURE UINT16_C(0x454e)
 
-/* The ids are defined by src/datastructs/ne.xxds and must match it. */
+/* The ids are defined by xxdatastructs src/datastructs/ne.xxds and must match it. */
 typedef enum xx_ne_data_struct_id_e {
     XX_NE_DATA_STRUCT_UNKNOWN = 0,
     XX_NE_DATA_STRUCT_DOS_HEADER,
@@ -21,7 +21,15 @@ typedef enum xx_ne_data_struct_id_e {
     XX_NE_DATA_STRUCT_SEGMENT_TABLE,
     XX_NE_DATA_STRUCT_RESOURCE_TABLE,
     XX_NE_DATA_STRUCT_ENTRY_TABLE,
-    XX_NE_DATA_STRUCT_NONRESIDENT_NAME_TABLE
+    XX_NE_DATA_STRUCT_NONRESIDENT_NAME_TABLE,
+    XX_NE_DATA_STRUCT_RESIDENT_NAME_TABLE,
+    XX_NE_DATA_STRUCT_MODULE_REFERENCE_TABLE,
+    XX_NE_DATA_STRUCT_IMPORTED_NAME_TABLE,
+    XX_NE_DATA_STRUCT_SEGMENT_RELOCATIONS,
+    XX_NE_DATA_STRUCT_RELOCATION,
+    XX_NE_DATA_STRUCT_SEGMENT_DATA,
+    XX_NE_DATA_STRUCT_RESOURCE_DATA,
+    XX_NE_DATA_STRUCT_DOS_STUB
 } xx_ne_data_struct_id_t;
 
 typedef struct xx_ne_segment_s {

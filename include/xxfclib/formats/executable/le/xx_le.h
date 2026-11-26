@@ -14,7 +14,7 @@ extern "C" {
 #define XX_LE_SIGNATURE UINT16_C(0x454c)
 #define XX_LX_SIGNATURE UINT16_C(0x584c)
 
-/* The ids are defined by src/datastructs/le.xxds (LE and LX) and must match it. */
+/* The ids are defined by xxdatastructs src/datastructs/le.xxds (LE and LX) and must match it. */
 typedef enum xx_linear_data_struct_id_e {
     XX_LINEAR_DATA_STRUCT_UNKNOWN = 0,
     XX_LINEAR_DATA_STRUCT_DOS_HEADER,
@@ -23,7 +23,16 @@ typedef enum xx_linear_data_struct_id_e {
     XX_LINEAR_DATA_STRUCT_PAGE_MAP,
     XX_LINEAR_DATA_STRUCT_RESOURCE_TABLE,
     XX_LINEAR_DATA_STRUCT_NONRESIDENT_NAME_TABLE,
-    XX_LINEAR_DATA_STRUCT_DEBUG_DATA
+    XX_LINEAR_DATA_STRUCT_DEBUG_DATA,
+    XX_LINEAR_DATA_STRUCT_RESIDENT_NAME_TABLE,
+    XX_LINEAR_DATA_STRUCT_ENTRY_TABLE,
+    XX_LINEAR_DATA_STRUCT_FIXUP_PAGE_TABLE,
+    XX_LINEAR_DATA_STRUCT_FIXUP_RECORDS,
+    XX_LINEAR_DATA_STRUCT_IMPORT_MODULE_TABLE,
+    XX_LINEAR_DATA_STRUCT_IMPORT_PROCEDURE_TABLE,
+    XX_LINEAR_DATA_STRUCT_DATA_PAGES,
+    XX_LINEAR_DATA_STRUCT_DOS_STUB,
+    XX_LINEAR_DATA_STRUCT_MODULE_DIRECTIVE
 } xx_linear_data_struct_id_t;
 
 typedef struct xx_linear_object_s {
