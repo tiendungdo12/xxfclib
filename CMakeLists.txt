@@ -2126,6 +2126,7 @@ set(XXFCLIB_SOURCES
     src/formats/installer/apk/xx_apk_inspect.c
     src/formats/document/pdf/xxpdf.c
     src/formats/document/pdf/xxpdf_decode.c
+    src/formats/document/pdf/xxpdf_qscan.c
     src/formats/document/pdf/xxpdf_extractor.c
     src/formats/executable/elf/xx_elf_inspect.c
     src/formats/executable/dex/xx_dex_inspect.c
@@ -5740,7 +5741,7 @@ function(xxfclib_configure_target target is_shared)
     endif()
 
     # Multi-threaded LZMA2 / xz decoding: this target compiles src/threads.
-    target_compile_definitions(${target} PRIVATE XX_LZMA_MT=1 XX_BZIP2_MT=1)
+    target_compile_definitions(${target} PRIVATE XX_LZMA_MT=1 XX_BZIP2_MT=1 XX_RARX50_MT=1)
     if(is_shared)
         target_compile_definitions(${target} PRIVATE XXFC_BUILD_SHARED)
         set_target_properties(${target} PROPERTIES

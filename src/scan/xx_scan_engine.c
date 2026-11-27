@@ -276,10 +276,10 @@ static xx_scan_result *xx_scan_internal(xx_scan_engine *engine, xx_io_device *de
 
 /* A deliberate cdie safety limit that XScanEngine does not have: the archive
  * members scanned for one input, at every nesting level together. Nesting
- * multiplies XScanEngine's per-archive limits (21 members, 100,000 when
+ * multiplies XScanEngine's per-archive limits (1001 members, 100,000 when
  * aggressive), so a few kilobytes of nested ZIPs could otherwise ask for
  * millions of scans. A real archive tree stays far below: the default cap is
- * 476 nested archives that each yield the full 21 members, and the aggressive
+ * 9 nested archives that each yield the full 1001 members, and the aggressive
  * cap equals XScanEngine's own limit for a single archive. Reaching it stops
  * the expansion and is reported like other archive errors ("Last error"). */
 #define XX_SCAN_ARCHIVE_SCAN_BUDGET UINT64_C(10000)
@@ -507,7 +507,9 @@ static bool xx_scan_run_archive_member(void *context, const xx_scan_archive_memb
     size_t limit;
 
     if (xx_pd_is_stopped(pd)) return false;
-    limit = scan->options->aggressive_scan ? 100000 : 21;
+    /* XScanEngine scans archive members while its count is at most 1000
+     * (100,000 when aggressive), i.e. 1001 of them. */
+    limit = scan->options->aggressive_scan ? 100000 : 1001;
     if (scan->scanned_count >= limit) return false;
     child_options.offset = 0;
     child_options.size = member->size;
@@ -609,6 +611,9 @@ static xx_scan_result *xx_scan_run_overlay(xx_scan_engine *engine, xx_io_device 
     xx_scan_result *part;
     bool found;
     bool appended;
+    bool preserve_metadata;
+    xx_file_type_t parent_type = XX_FILE_TYPE_UNKNOWN;
+    int64_t parent_size = 0;
 
     if (pd && pd->is_stop) goto failed;
     found = xx_scan_get_overlay(engine, device, options, &offset, &size, pd);
@@ -628,7 +633,9 @@ static xx_scan_result *xx_scan_run_overlay(xx_scan_engine *engine, xx_io_device 
     total_size = xx_io_total_size(device);
     range_size = options->size;
     if (range_size < 0 && total_size >= 0) range_size = total_size - options->offset;
-    if (size < 0 || offset <= options->offset || offset > INT64_MAX - size || (total_size >= 0 && (offset > total_size || size > total_size - offset)) ||
+    /* XLE, XAtariST, and an XPE whose header and sections cover nothing,
+     * give the whole input as overlay (offset zero). */
+    if (size < 0 || offset < options->offset || offset > INT64_MAX - size || (total_size >= 0 && (offset > total_size || size > total_size - offset)) ||
         (range_size >= 0 && (offset - options->offset > range_size || size > range_size - (offset - options->offset)))) {
         xx_pd_set_error(pd, XXFC_ERR_OUT_OF_BOUNDS, "Invalid scan overlay range");
         goto failed;
@@ -657,7 +664,18 @@ static xx_scan_result *xx_scan_run_overlay(xx_scan_engine *engine, xx_io_device 
         xx_scan_free_result(engine, part);
         goto failed;
     }
+    /* As for a resource at offset zero: keep the input's metadata, which the
+     * standard merger would otherwise take from the overlay's pass. */
+    preserve_metadata = offset == options->offset;
+    if (preserve_metadata) {
+        parent_type = result->file_type;
+        parent_size = result->nFileSize;
+    }
     appended = xx_scan_append_result(engine, result, part, offset, pd);
+    if (preserve_metadata) {
+        result->file_type = parent_type;
+        result->nFileSize = parent_size;
+    }
     xx_scan_free_result(engine, part);
     if (!appended || (pd && pd->is_stop)) {
         if (pd && !pd->last_error && !pd->is_stop) xx_pd_set_error(pd, XXFC_ERR_GENERIC, "Cannot append scan overlay result");

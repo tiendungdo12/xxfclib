@@ -125,20 +125,24 @@ void xx_rarx_decoder_set_chunk_callback(xx_rarx_decoder *decoder, xx_rarx_chunk_
 static xx_rarx_status_t xx_rarx_decode_memory(xx_rarx_decoder *decoder, const uint8_t *source, size_t source_size, uint8_t *destination, size_t destination_size,
                                               xx_rarx_method_t method, size_t window_size, bool solid, size_t *source_used, xx_pd_struct *progress)
 {
+    xx_rarx_status_t status;
     switch (method) {
         case XX_RARX_METHOD_15:
             if (!decoder->rar15) decoder->rar15 = xx_rarx15_create();
             if (!decoder->rar15) return XX_RARX_STATUS_NO_MEMORY;
-            return xx_rarx15_decode(decoder->rar15, source, source_size, destination, destination_size, window_size, solid, source_used, progress);
+            status = xx_rarx15_decode(decoder->rar15, source, source_size, destination, destination_size, window_size, solid, source_used, progress);
+            break;
         case XX_RARX_METHOD_20:
             if (!decoder->rar20) decoder->rar20 = xx_rarx20_create();
             if (!decoder->rar20) return XX_RARX_STATUS_NO_MEMORY;
-            return xx_rarx20_decode(decoder->rar20, source, source_size, destination, destination_size, window_size, solid, source_used, progress);
+            status = xx_rarx20_decode(decoder->rar20, source, source_size, destination, destination_size, window_size, solid, source_used, progress);
+            break;
         case XX_RARX_METHOD_29:
             if (!decoder->rar29) decoder->rar29 = xx_rarx29_create();
             if (!decoder->rar29) return XX_RARX_STATUS_NO_MEMORY;
-            return xx_rarx29_decode(decoder->rar29, source, source_size, destination, destination_size, window_size, (size_t)decoder->max_window_size, solid, source_used,
-                                    progress);
+            status = xx_rarx29_decode(decoder->rar29, source, source_size, destination, destination_size, window_size, (size_t)decoder->max_window_size, solid,
+                                      source_used, progress);
+            break;
         case XX_RARX_METHOD_50:
             if (!decoder->rar50) decoder->rar50 = xx_rarx50_create();
             if (!decoder->rar50) return XX_RARX_STATUS_NO_MEMORY;
@@ -147,6 +151,13 @@ static xx_rarx_status_t xx_rarx_decode_memory(xx_rarx_decoder *decoder, const ui
         case XX_RARX_METHOD_70:
         default: return XX_RARX_STATUS_UNSUPPORTED_VERSION;
     }
+    /* The callback observes decoded output (as for RAR5, which streams it
+     * while decoding); it is not a replacement for the device write in
+     * xx_rarx_decoder_unpack_device, which can still fail afterwards. */
+    if (status == XX_RARX_STATUS_OK && decoder->chunk_cb && destination_size > 0) {
+        decoder->chunk_cb(decoder->chunk_user_data, destination, destination_size);
+    }
+    return status;
 }
 
 bool xx_rarx_decoder_unpack_memory(xx_rarx_decoder *decoder, const void *source, size_t compressed_size, void *destination, size_t expected_size, xx_rarx_method_t method,
@@ -260,8 +271,17 @@ bool xx_rarx_decoder_unpack_device(xx_rarx_decoder *decoder, xx_io_device *sourc
         return false;
     }
 
-    packed = (uint8_t *)xx_mem_alloc(compressed_size > 0 ? (size_t)compressed_size : 1u);
-    unpacked = (uint8_t *)xx_mem_alloc(expected_size > 0 ? (size_t)expected_size : 1u);
+    /* The method decoders may read and write up to 32 bytes past the packed
+     * input and the output (unchecked wide refills and copies); give both
+     * buffers that zeroed slack, as the RAR format reader does. */
+    if ((uint64_t)compressed_size > (uint64_t)SIZE_MAX - XX_RARX_BUFFER_SLACK || (uint64_t)expected_size > (uint64_t)SIZE_MAX - XX_RARX_BUFFER_SLACK) {
+        xx_rarx_set_status(decoder, result, XX_RARX_STATUS_LIMIT);
+        return false;
+    }
+    packed = (uint8_t *)xx_mem_alloc((size_t)compressed_size + XX_RARX_BUFFER_SLACK);
+    unpacked = (uint8_t *)xx_mem_alloc((size_t)expected_size + XX_RARX_BUFFER_SLACK);
+    if (packed) xx_mem_zero(packed + (size_t)compressed_size, XX_RARX_BUFFER_SLACK);
+    if (unpacked) xx_mem_zero(unpacked + (size_t)expected_size, XX_RARX_BUFFER_SLACK);
     if (!packed || !unpacked) {
         xx_rarx_set_status(decoder, result, XX_RARX_STATUS_NO_MEMORY);
         goto cleanup;
@@ -282,8 +302,8 @@ bool xx_rarx_decoder_unpack_device(xx_rarx_decoder *decoder, xx_io_device *sourc
     ok = true;
 
 cleanup:
-    xx_rarx_clear_free(unpacked, expected_size > 0 ? (size_t)expected_size : 1u);
-    xx_rarx_clear_free(packed, compressed_size > 0 ? (size_t)compressed_size : 1u);
+    if (unpacked) xx_rarx_clear_free(unpacked, (size_t)expected_size + XX_RARX_BUFFER_SLACK);
+    if (packed) xx_rarx_clear_free(packed, (size_t)compressed_size + XX_RARX_BUFFER_SLACK);
     return ok;
 }
 
