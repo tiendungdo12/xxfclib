@@ -17,6 +17,7 @@ xxfclib_add_family_console(xorarchive
         src/algo/bzip2/xx_bzip2.c
         src/algo/bzip2/xx_bzip2_bwt.c
         src/algo/bzip2/xx_bzip2_dec.c
+        src/algo/bzip2/xx_bzip2_dec_mt.c
         src/algo/bzip2/xx_bzip2_enc.c
         src/algo/bzip2/xx_bzip2_huffman.c
         src/algo/bzip2/xx_bzip2_mtf.c
@@ -64,6 +65,7 @@ xxfclib_add_family_console(xorarchive
         src/algo/wavpack/xx_wavpack_dec.c
         src/algo/winzipjpeg/xx_winzipjpeg.c
         src/algo/zipcrypto/xx_zipcrypto.c
+        src/algo/zipcrypto/xx_zipcrypto_keystates.c
         src/algo/zstd/xx_zstd.c
         src/algo/zstd/xx_zstd_dec.c
         src/formats/archive/7zip/xx_7zip_branch.c
@@ -74,4 +76,7 @@ xxfclib_add_family_console(xorarchive
         src/formats/archive/xz/xx_xz_writer.c
         src/formats/archive/zip/xx_zip.c
         src/formats/archive/zip/xx_zip_inspect.c
-        src/formats/archive/zip/xx_zip_legacy_encoder.c)
+        src/formats/archive/zip/xx_zip_legacy_encoder.c
+        src/threads/platforms/xx_threads_posix.c
+        src/threads/platforms/xx_threads_windows.c
+        src/threads/xx_threads.c)

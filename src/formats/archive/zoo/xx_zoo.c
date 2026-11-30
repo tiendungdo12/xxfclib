@@ -61,6 +61,7 @@
 
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/zoo/xx_zoo.h"
+#include "../../common/xx_format_options.h"
 
 #include "xxfclib/algo/store/xx_store.h"
 #include "xxfclib/memory/xx_memory.h"
@@ -200,6 +201,15 @@ static bool xx_zoo_append_name(char *name, size_t *used, const uint8_t *source, 
          * the length, so the NUL ends the string rather than being copied. */
         if (byte == 0U) break;
         if (byte == (uint8_t)'\\') byte = (uint8_t)'/';
+        if (byte >= 0xA0U) {
+            /* Amiga zoo writes ISO-8859-1 names ("Skr\xe4bel-src"): the
+             * printable Latin-1 half is accepted and stored as UTF-8. The
+             * C1 range 0x80..0x9F stays a rejection. */
+            if (*used + 2U >= (size_t)(XX_ZOO_MAX_NAME - 2)) return false;
+            name[(*used)++] = (char)(0xC0U | (byte >> 6));
+            name[(*used)++] = (char)(0x80U | (byte & 0x3FU));
+            continue;
+        }
         if (!xx_zoo_name_byte_ok(byte)) return false;
         if (*used >= (size_t)(XX_ZOO_MAX_NAME - 2)) return false;
         name[(*used)++] = (char)byte;
@@ -322,7 +332,12 @@ static xx_zoo_stream *xx_zoo_parse(Abstractformat *self, xx_pd_struct *pd)
                 dir_name_length = (int32_t)entry[57];
                 /* The two name runs live inside the variable part, after the
                  * five bytes of fixed variable-part fields. */
-                if ((XX_ZOO_VAR_MIN + long_name_length + dir_name_length) > var_length) {
+                /* Writers disagree on what var_dir_len counts: PC zoo 2.x
+                 * includes tz + dir CRC (and the system id/attribute tail),
+                 * the Amiga zoo 2.0 / 1.50 ports count only the two length
+                 * bytes and the names (ln 11, dn 0, var_dir_len 13). The
+                 * names must fit the smaller of the two readings. */
+                if ((2 + long_name_length + dir_name_length) > var_length) {
                     goto fail;
                 }
             }
@@ -624,36 +639,6 @@ static bool xx_zoo_set_record(xx_archive_record *record, const xx_zoo_member *me
            xx_archive_record_set_meta_bool(record, XX_META_ID_IS_FOLDER, member->is_folder) && xx_archive_record_set_meta_bool(record, XX_META_ID_IS_ENCRYPTED, false);
 }
 
-static bool xx_zoo_copy_options(xx_list_s *target, const xx_list_s *options)
-{
-    size_t index;
-
-    if (!target || !options) return options == NULL;
-    for (index = 0U; index < options->count; ++index) {
-        const xx_meta *source = (const xx_meta *)xx_list_at((const xx_list_t *)options, index);
-        xx_meta copied;
-        if (!source) continue;
-        xx_meta_init(&copied, source->meta_id);
-        if (!xx_var_copy(&copied.var, &source->var) || !xx_list_append(target, &copied)) {
-            xx_meta_cleanup(&copied);
-            return false;
-        }
-    }
-    return true;
-}
-
-static const xx_var *xx_zoo_get_option(const xx_list_s *options, uint32_t meta_id)
-{
-    size_t index;
-
-    if (!options) return NULL;
-    for (index = 0U; index < options->count; ++index) {
-        const xx_meta *meta = (const xx_meta *)xx_list_at((const xx_list_t *)options, index);
-        if (meta && meta->meta_id == meta_id) return &meta->var;
-    }
-    return NULL;
-}
-
 xx_archive_record_state *xx_zoo_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)
 {
     xx_zoo_stream *stream;
@@ -671,7 +656,7 @@ xx_archive_record_state *xx_zoo_create_archive_records_reading(Abstractformat *s
     state->internal_state = stream;
     state->free_internal = xx_zoo_stream_free;
     state->total_records = (int64_t)stream->count;
-    if (!xx_zoo_copy_options(&state->options, options) || (stream->count != 0U && !xx_zoo_set_record(&state->current_record, &stream->items[0]))) {
+    if (!xx_format_append_options(&state->options, options) || (stream->count != 0U && !xx_zoo_set_record(&state->current_record, &stream->items[0]))) {
         xx_archive_record_state_free(state);
         return NULL;
     }
@@ -726,7 +711,7 @@ bool xx_zoo_unpack_current_archive_record(Abstractformat *self, xx_archive_recor
     member = &stream->items[stream->index];
     if (!xx_zoo_path_safe(member->name)) return false;
 
-    path_option = xx_zoo_get_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
+    path_option = xx_format_find_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
     if (!path_option) {
         /* No destination: decode and discard, which verifies the member
          * without writing anything. */

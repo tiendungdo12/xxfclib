@@ -6,6 +6,7 @@
 #include "xxfclib/codepages/xx_codepage.h"
 #include "xxfclib/formats/archive/sfx_zipcentral/xx_sfx_zipcentral.h"
 #include "../../common/xx_executable_carrier.h"
+#include "../../common/xx_pe_embedded.h"
 #include "xx_demolition_password.h"
 #include "xx_autoplay_password.h"
 
@@ -417,7 +418,8 @@ static bool sfx_carrier_ensure(xx_sfx_zipcentral *r, xx_pd_struct *pd)
 
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 {
-    return sfx_carrier_parse(f, s, pd) && carrier_members(s, pd);
+    if (sfx_carrier_parse(f, s, pd)) return carrier_members(s, pd);
+    return !s->count && !carrier_stop(pd) && ep_resources(f, s, EP_ZIP, EP_ZIP, pd);
 }
 static int64_t sfx_carrier_size(Abstractformat *f, xx_pd_struct *pd)
 {
@@ -505,7 +507,15 @@ static xx_archive_record_state *sfx_carrier_records(Abstractformat *f, const xx_
         demo->zip_state = state->internal_state;
         demo->zip_free = state->free_internal;
         demolition_attach(state, demo);
-    } else demolition_free(demo);
+    } else {
+        /* No PE/demolition or autoplay credential was located for this carrier.
+         * Fall back to the key-state dictionary so a legacy self-extractor whose
+         * password survives only in the precomputed table still decrypts. The
+         * dictionary stays off whenever a credential was found, so a demolition
+         * self-extractor keeps reporting its own recovered string. */
+        r->inner.zc_dictionary_enabled = true;
+        demolition_free(demo);
+    }
     return state;
 }
 static const xx_archive_record *sfx_carrier_current(Abstractformat *f, xx_archive_record_state *state)

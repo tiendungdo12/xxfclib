@@ -25,6 +25,7 @@
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/installer/clickteam_install_creator/xx_clickteam_install_creator.h"
+#include "../../common/xx_format_options.h"
 
 #include "xxfclib/algo/bzip2/xx_bzip2.h"
 #include "xxfclib/algo/deflate/xx_deflate.h"
@@ -1775,16 +1776,34 @@ static const cic_entry *cic1_patch_base(const cic_list *list, const cic_entry *e
 {
     uint32_t pass, i;
     for (pass = 0U; pass < 2U; ++pass) {
-        const cic_entry *found = NULL;
-        uint32_t wanted = pass == 0U ? e->group : 0U, hits = 0U;
+        const cic_entry *found = NULL, *named = NULL;
+        uint32_t wanted = pass == 0U ? e->group : 0U, hits = 0U, name_hits = 0U;
         if (pass == 1U && e->group == 0U) break;
         for (i = 0U; i < list->count; ++i) {
             const cic_entry *x = &list->entries[i];
             if (x->is_chunk || x->patch || x->id != e->id || x->list != wanted) continue;
             found = x;
             ++hits;
+            /* Layout 8 has no file-id field. Match its full installation path
+             * within the selected component instead of treating every zero id
+             * as a candidate. The component prefix is presentation only. */
+            if (list->version == 8U) {
+                const char *a = x->name, *b = e->name;
+                if (list->list_count > 1U) {
+                    a = xx_rt_strchr(a, '/');
+                    b = xx_rt_strchr(b, '/');
+                    if (!a || !b) continue;
+                    ++a;
+                    ++b;
+                }
+                if (!xx_rt_strcmp(a, b)) {
+                    named = x;
+                    ++name_hits;
+                }
+            }
         }
         if (hits == 1U) return found;
+        if (list->version == 8U && name_hits == 1U) return named;
     }
     return NULL;
 }
@@ -1951,34 +1970,6 @@ static void cic_stream_free(void *opaque)
     xx_mem_free(stream);
 }
 
-static bool cic_copy_options(xx_list_s *destination, const xx_list_s *source)
-{
-    size_t index;
-    if (!source) return true;
-    for (index = 0U; index < source->count; ++index) {
-        const xx_meta *original = (const xx_meta *)xx_list_at((const xx_list_t *)source, index);
-        xx_meta copy;
-        if (!original) continue;
-        xx_meta_init(&copy, original->meta_id);
-        if (!xx_var_copy(&copy.var, &original->var) || !xx_list_append(destination, &copy)) {
-            xx_meta_cleanup(&copy);
-            return false;
-        }
-    }
-    return true;
-}
-
-static const xx_var *cic_option(const xx_list_s *options, uint32_t id)
-{
-    size_t index;
-    if (!options) return NULL;
-    for (index = 0U; index < options->count; ++index) {
-        const xx_meta *meta = (const xx_meta *)xx_list_at((const xx_list_t *)options, index);
-        if (meta && meta->meta_id == id) return &meta->var;
-    }
-    return NULL;
-}
-
 static bool cic_set_record(xx_archive_record *record, xx_io_device *device, const cic_stream *stream)
 {
     const cic_entry *e = &stream->list.entries[stream->index];
@@ -2112,7 +2103,7 @@ xx_archive_record_state *xx_clickteam_install_creator_create_archive_records_rea
     state->internal_state = stream;
     state->free_internal = cic_stream_free;
     state->total_records = (int64_t)stream->list.count;
-    if (!cic_copy_options(&state->options, options) || !cic_set_record(&state->current_record, format->device, stream)) {
+    if (!xx_format_append_options(&state->options, options) || !cic_set_record(&state->current_record, format->device, stream)) {
         xx_archive_record_state_free(state);
         return NULL;
     }
@@ -2157,7 +2148,7 @@ bool xx_clickteam_install_creator_unpack_current_archive_record(Abstractformat *
         cic_stopped(pd))
         return false;
     e = &stream->list.entries[stream->index];
-    path_option = cic_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
+    path_option = xx_format_find_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
     if (!path_option) return cic_unpack_entry(format->device, &stream->scan, &stream->list, e, NULL, pd);
     if (!e->safe || e->shared) return false;
     if (path_option->type == XX_VAR_TYPE_STRING || path_option->type == XX_VAR_TYPE_STRING_VIEW) {

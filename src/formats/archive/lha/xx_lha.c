@@ -78,6 +78,7 @@
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "xxfclib/formats/archive/lha/xx_lha.h"
+#include "../../common/xx_format_options.h"
 
 #include "xxfclib/algo/store/xx_store.h"
 #include "xxfclib/memory/xx_memory.h"
@@ -215,8 +216,8 @@ static bool xx_lha_checksum_ok(const uint8_t *header, int32_t base_size);
 static bool xx_lha_tag_ok(const uint8_t *prefix);
 static bool xx_lha_name_byte_ok(uint8_t byte);
 /* Only the exact bounded GEMDOS inline-SFX wrapper sets this private tag.
- * That Atari writer omits the optional common-header CRC at level 2.
- * Ordinary LHA and every other SFX producer keep the stricter probe rule. */
+ * Its Atari OS-id 'a' writer may omit the common-header CRC at level 2.
+ * Unix OS-id 'U' also permits omission with an exact extension boundary. */
 static const uint8_t atari_inline_context = 0;
 void xx_lha_set_atari_inline_context(xx_lha *archive)
 {
@@ -306,6 +307,7 @@ static xx_lha_stream *xx_lha_parse(Abstractformat *self, xx_pd_struct *pd)
     int64_t span;
     int64_t offset = 0;
     bool terminated = false;
+    bool amiga_level0_chain = true;
 
     if (!self || !self->device || self->base_address < 0) return NULL;
     total = xx_io_total_size(self->device);
@@ -433,6 +435,15 @@ static xx_lha_stream *xx_lha_parse(Abstractformat *self, xx_pd_struct *pd)
             goto fail;
         }
         if (avail < XX_LHA_MIN_PREFIX) {
+            /* Some Amiga level-0 writers flush a residual high nibble,
+             * then two zero bytes, after the final complete member. Accept
+             * only that three-byte physical-EOF trailer and only after an
+             * entirely checksummed Amiga-attribute member chain. */
+            if (stream->count && amiga_level0_chain && remaining == 3 && prefix[0] != 0U &&
+                (prefix[0] & 0x0fU) == 0U && prefix[1] == 0U && prefix[2] == 0U) {
+                offset += 3;
+                break;
+            }
             /* Too little left for any header. Only the end-of-archive marker
              * may live here; trailing junk is a malformed archive, not an
              * archive with an overlay, because a member chain that stops
@@ -455,6 +466,7 @@ static xx_lha_stream *xx_lha_parse(Abstractformat *self, xx_pd_struct *pd)
 
         method = ((xx_lha *)self)->sar_tags ? XX_LHA_TAG3('l', 'h', prefix[5]) : XX_LHA_TAG3(prefix[3], prefix[4], prefix[5]);
         level = prefix[20];
+        if (level != 0U || (prefix[19] != 0x80U && !(method == XX_LHA_M_LHD && prefix[19] == 0x10U))) amiga_level0_chain = false;
         compressed_size = (int64_t)xx_data_get_u32(prefix + 7, 4, 0, false);
         uncompressed_size = (int64_t)xx_data_get_u32(prefix + 11, 4, 0, false);
 
@@ -608,13 +620,13 @@ static xx_lha_stream *xx_lha_parse(Abstractformat *self, xx_pd_struct *pd)
                 goto fail;
             }
         } else if (level >= 2U) {
-            /* The exact inline GEMDOS carrier bounds the whole stream and
-             * identifies its writer independently. Its level-2 headers may
-             * omit the common CRC (Atari writers, OS id 'a'; archives made on
-             * Unix for an Atari stub, OS id 'U'); require the extension
-             * terminator to consume the declared header exactly. Other
-             * probes still require CRC. */
-            if (level != 2U || (os_id != (uint8_t)'a' && os_id != (uint8_t)'U') || self->priv != &atari_inline_context || ext_pos + word_size != header_total) goto fail;
+            /* Unix-compatible level-2 writers may omit the optional common
+             * header CRC. Require the extension chain to end at the exact
+             * declared boundary; a present CRC is still checked above. */
+            bool unix_level2 = level == 2U && os_id == (uint8_t)'U' && ext_pos + word_size == header_total;
+            /* The exact inline GEMDOS carrier independently identifies its
+             * Atari writer, whose OS-id 'a' headers can also omit this CRC. */
+            if (!unix_level2 && (level != 2U || (os_id != (uint8_t)'a' && os_id != (uint8_t)'U') || self->priv != &atari_inline_context || ext_pos + word_size != header_total)) goto fail;
         }
 
         /* Level 1's subtraction can underflow a lying size field. */
@@ -1021,36 +1033,6 @@ static bool xx_lha_set_record(xx_archive_record *record, const xx_lha_member *me
            xx_archive_record_set_meta_bool(record, XX_META_ID_IS_FOLDER, member->is_folder) && xx_archive_record_set_meta_bool(record, XX_META_ID_IS_ENCRYPTED, false);
 }
 
-static bool xx_lha_copy_options(xx_list_s *target, const xx_list_s *options)
-{
-    size_t index;
-
-    if (!target || !options) return options == NULL;
-    for (index = 0U; index < options->count; ++index) {
-        const xx_meta *source = (const xx_meta *)xx_list_at((const xx_list_t *)options, index);
-        xx_meta copied;
-        if (!source) continue;
-        xx_meta_init(&copied, source->meta_id);
-        if (!xx_var_copy(&copied.var, &source->var) || !xx_list_append(target, &copied)) {
-            xx_meta_cleanup(&copied);
-            return false;
-        }
-    }
-    return true;
-}
-
-static const xx_var *xx_lha_get_option(const xx_list_s *options, uint32_t meta_id)
-{
-    size_t index;
-
-    if (!options) return NULL;
-    for (index = 0U; index < options->count; ++index) {
-        const xx_meta *meta = (const xx_meta *)xx_list_at((const xx_list_t *)options, index);
-        if (meta && meta->meta_id == meta_id) return &meta->var;
-    }
-    return NULL;
-}
-
 xx_archive_record_state *xx_lha_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)
 {
     xx_lha_stream *stream;
@@ -1068,7 +1050,7 @@ xx_archive_record_state *xx_lha_create_archive_records_reading(Abstractformat *s
     state->internal_state = stream;
     state->free_internal = xx_lha_stream_free;
     state->total_records = (int64_t)stream->count;
-    if (!xx_lha_copy_options(&state->options, options) || (stream->count != 0U && !xx_lha_set_record(&state->current_record, &stream->items[0]))) {
+    if (!xx_format_append_options(&state->options, options) || (stream->count != 0U && !xx_lha_set_record(&state->current_record, &stream->items[0]))) {
         xx_archive_record_state_free(state);
         return NULL;
     }
@@ -1266,7 +1248,7 @@ bool xx_lha_unpack_current_archive_record(Abstractformat *self, xx_archive_recor
     member = &stream->items[stream->index];
     if (!xx_lha_path_safe(member->name)) return false;
 
-    path_option = xx_lha_get_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
+    path_option = xx_format_find_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
     if (!path_option) {
         /* No destination: decode and discard, which verifies the member
          * without writing anything. */
@@ -1285,8 +1267,10 @@ bool xx_lha_unpack_current_archive_record(Abstractformat *self, xx_archive_recor
         xx_str_free(converted_path);
         return false;
     }
-    relative = xx_archive_output_name(member->name, 437, 0);
-    if (relative && !member->is_folder) XX_ARCHIVE_OUTPUT_RESOLVE(relative, stream->items, stream->count, stream->index, name, 437, 0);
+    relative = xx_archive_output_name(member->name, 437, XX_ARCHIVE_NAME_ESCAPE_COLON);
+    if (relative && !member->is_folder) {
+        XX_ARCHIVE_OUTPUT_RESOLVE(relative, stream->items, stream->count, stream->index, name, 437, XX_ARCHIVE_NAME_ESCAPE_COLON);
+    }
     if (!relative) {
         xx_str_free(converted_path);
         return false;

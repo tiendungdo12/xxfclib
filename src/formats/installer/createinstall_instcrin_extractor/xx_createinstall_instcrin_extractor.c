@@ -27,6 +27,7 @@
 #include "xxfclib/codepages/xx_codepage.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/installer/createinstall_instcrin_extractor/xx_createinstall_instcrin_extractor.h"
+#include "../../common/xx_format_options.h"
 
 #include "xxfclib/algo/store/xx_store.h"
 #include "xxfclib/io/xx_io.h"
@@ -138,11 +139,21 @@ typedef struct ci_model_s {
     uint16_t left[CI_NODES + 1U];
     uint16_t right[CI_NODES + 1U];
     uint16_t parent[CI_NODES + 1U];
-    uint16_t weight[CI_NODES + 1U];
+    int32_t weight[CI_NODES + 1U];
     bool bad;
 } ci_model;
 
 #define CI_NODE_OK(node) ((node) >= 1U && (node) <= CI_NODES)
+
+/* The builder uses signed 16-bit weights (CMP/JLE and SAR on words).
+ * Its root can skip 2000 and eventually wrap; unsigned comparisons then
+ * choose a different tree. Keep the arithmetic defined in C11, including
+ * on hosts whose signed narrowing and right shifts differ from x86. */
+static int32_t ci_weight(int32_t value)
+{
+    uint32_t low = (uint32_t)value & 0xFFFFU;
+    return low >= 0x8000U ? (int32_t)low - 0x10000 : (int32_t)low;
+}
 
 /* The complete tree: node i has children 2i and 2i + 1, every node weighs 1. */
 static void ci_model_reset(ci_model *model)
@@ -171,7 +182,7 @@ static void ci_propagate(ci_model *model, uint32_t node, uint32_t sibling)
             model->bad = true;
             return;
         }
-        model->weight[node] = (uint16_t)(model->weight[child] + model->weight[sibling]);
+        model->weight[node] = ci_weight(model->weight[child] + model->weight[sibling]);
         if (node == 1U) break;
         above = model->parent[node];
         if (!CI_NODE_OK(above)) {
@@ -182,14 +193,17 @@ static void ci_propagate(ci_model *model, uint32_t node, uint32_t sibling)
         if (sibling == node) sibling = model->right[above];
     }
     if (model->weight[1] == CI_WEIGHT_LIMIT)
-        for (index = 1U; index <= CI_NODES; ++index) model->weight[index] = (uint16_t)(model->weight[index] >> 1U);
+        for (index = 1U; index <= CI_NODES; ++index) {
+            int32_t weight = model->weight[index];
+            model->weight[index] = weight >= 0 ? weight / 2 : -((1 - weight) / 2);
+        }
 }
 
 /* Count one occurrence of leaf @p node and move it up past lighter uncles. */
 static void ci_update(ci_model *model, uint32_t node)
 {
     uint32_t above, sibling, current, steps = 0U;
-    model->weight[node] = (uint16_t)(model->weight[node] + 1U);
+    model->weight[node] = ci_weight(model->weight[node] + 1);
     above = model->parent[node];
     if (above == 1U) return;
     if (!CI_NODE_OK(above)) {
@@ -902,6 +916,16 @@ static bool ci_component_unsafe(const uint8_t *text, size_t length)
     return !meaningful || ci_is_device(text, length);
 }
 
+/* True for a component made only of dots and spaces ("..", "...", ". ."):
+ * ci_component_strings writes it as underscores. */
+static bool ci_component_dots_only(const uint8_t *text, size_t length)
+{
+    size_t index;
+    for (index = 0U; index < length; ++index)
+        if (text[index] != '.' && text[index] != ' ') return false;
+    return length != 0U;
+}
+
 /* The characters Windows reserves in a name, and control bytes. */
 static bool ci_reserved_char(uint8_t c)
 {
@@ -990,9 +1014,12 @@ static void ci_dirs_clear(ci_dirs *dirs)
 /* Splits a record name into components.  Script-derived names are stored
  * quoted; both quotes have to be present for them to be removed.  '%' is
  * kept: "%installpath%\Uninstal.exe" and "Uninstal.exe" are different
- * members.  A leading separator (an absolute or UNC path), a drive letter,
- * ".." or a reserved name makes the member unsafe: it is listed, but never
- * written.  @p push receives each component. */
+ * members.  A leading separator (an absolute or UNC path), a drive letter
+ * or a reserved name makes the member unsafe: it is listed, but never
+ * written.  A component of nothing but dots and spaces (".." among them) is
+ * not unsafe: it is listed and written as underscores ("__"), a plain
+ * directory inside the output, so it cannot climb out of it.  @p push
+ * receives each component. */
 typedef bool (*ci_component_fn)(void *context, const uint8_t *text, size_t length, bool unsafe);
 
 static bool ci_split_name(const uint8_t *raw, size_t length, void *context, ci_component_fn push, bool *any_unsafe)
@@ -1009,7 +1036,7 @@ static bool ci_split_name(const uint8_t *raw, size_t length, void *context, ci_c
         if (index == length || raw[index] == '\\' || raw[index] == '/') {
             size_t part = index - start;
             if (part != 0U && !(part == 1U && raw[start] == '.')) {
-                bool unsafe = ci_component_unsafe(raw + start, part) || leading_unsafe;
+                bool unsafe = (ci_component_unsafe(raw + start, part) && !ci_component_dots_only(raw + start, part)) || leading_unsafe;
                 if (!push(context, raw + start, part, unsafe)) return false;
                 if (unsafe) *any_unsafe = true;
                 pushed = true;
@@ -1096,6 +1123,7 @@ static bool ci_walk_records(Abstractformat *format, ci_codec *codec, const ci_he
     int64_t position = records;
     const int64_t available = head->available;
     bool ended = false, result = false;
+    uint64_t member_bytes = 0U;
     uint8_t header[CI_RECORD_HEADER];
     uint8_t raw[CI_MAX_NAME];
 
@@ -1198,6 +1226,7 @@ static bool ci_walk_records(Abstractformat *format, ci_codec *codec, const ci_he
             member.packed_size = (int64_t)consumed;
         }
         position += member.packed_size;
+        member_bytes += (uint64_t)size;
         member.name = ci_strdup(path->name, path->name_length);
         member.key = ci_strdup(path->key, path->key_length);
         if (!member.name || !member.key || !ci_publish(walk, &member)) {
@@ -1207,6 +1236,13 @@ static bool ci_walk_records(Abstractformat *format, ci_codec *codec, const ci_he
         }
     }
     if (!ended) goto done;
+    {
+        uint8_t total_bytes[4];
+        /* Prelude +4 excludes the runtime and totals all file records. */
+        if (!ci_read_at(format->device, format->base_address + head->prelude + 4, total_bytes, sizeof(total_bytes)) ||
+            member_bytes != (uint64_t)xx_data_get_u32(total_bytes, 4, 0, false))
+            goto done;
+    }
     walk->archive_size = position;
     result = true;
 done:
@@ -1299,34 +1335,6 @@ static bool ci_unpack_member(Abstractformat *format, const ci_member *member, xx
 
 /* ---------------------------------------------------------------------- */
 /* Records                                                                 */
-
-static bool ci_copy_options(xx_list_s *destination, const xx_list_s *source)
-{
-    size_t index;
-    if (!source) return true;
-    for (index = 0U; index < source->count; ++index) {
-        const xx_meta *original = (const xx_meta *)xx_list_at((const xx_list_t *)source, index);
-        xx_meta copy;
-        if (!original) continue;
-        xx_meta_init(&copy, original->meta_id);
-        if (!xx_var_copy(&copy.var, &original->var) || !xx_list_append(destination, &copy)) {
-            xx_meta_cleanup(&copy);
-            return false;
-        }
-    }
-    return true;
-}
-
-static const xx_var *ci_option(const xx_list_s *options, uint32_t id)
-{
-    size_t index;
-    if (!options) return NULL;
-    for (index = 0U; index < options->count; ++index) {
-        const xx_meta *meta = (const xx_meta *)xx_list_at((const xx_list_t *)options, index);
-        if (meta && meta->meta_id == id) return &meta->var;
-    }
-    return NULL;
-}
 
 static bool ci_set_record(Abstractformat *format, xx_archive_record *record, const ci_member *member, size_t index)
 {
@@ -1513,7 +1521,7 @@ xx_archive_record_state *xx_createinstall_instcrin_extractor_create_archive_reco
     state->internal_state = walk;
     state->free_internal = ci_walk_free_opaque;
     state->total_records = (int64_t)walk->count;
-    if (!ci_copy_options(&state->options, options) || !ci_set_record(format, &state->current_record, &walk->items[0], 0U)) {
+    if (!xx_format_append_options(&state->options, options) || !ci_set_record(format, &state->current_record, &walk->items[0], 0U)) {
         xx_archive_record_state_free(state);
         return NULL;
     }
@@ -1553,7 +1561,7 @@ bool xx_createinstall_instcrin_extractor_unpack_current_archive_record(Abstractf
         (pd && xx_pd_is_stopped(pd)))
         return false;
     member = &walk->items[walk->index];
-    path_option = ci_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
+    path_option = xx_format_find_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
     if (!path_option) return ci_unpack_member(format, member, NULL, pd);
     if (member->unsafe || !ci_safe_output_name(member->name)) return false;
     if (path_option->type == XX_VAR_TYPE_STRING || path_option->type == XX_VAR_TYPE_STRING_VIEW) {

@@ -23,6 +23,7 @@
 #include "xx_zip_private.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/zip/xx_zip.h"
+#include "../../common/xx_format_options.h"
 #include "xx_zip_defs.h"
 #include "xx_zip_legacy_encoder.h"
 #include "xxfclib/io/xx_io.h"
@@ -869,6 +870,35 @@ uint64_t xx_zip_get_number_of_archive_records(Abstractformat *self, xx_pd_struct
     return zip->number_of_records;
 }
 
+/* Some installer writers include a single C terminator in a lowercase central
+ * name. Accept only that precise spelling, authenticated against a bounded
+ * local header with identical codec, sizes and checksum. Keep the local case.
+ * Interior NULs and UTF-8/encrypted variants retain their previous rejection. */
+static bool xx_zip_c_terminated_name(xx_io_device *device, int64_t local, int64_t directory, char *name, size_t length,
+                                     uint16_t flags, uint16_t method, uint32_t crc, uint64_t packed, uint64_t raw)
+{
+    uint8_t h[30], spelling[4096];
+    size_t i;
+    uint16_t n, extra;
+    if (flags || method != 8 || length < 2 || length > sizeof(spelling) || name[length - 1] || xx_rt_memchr(name, 0, length - 1) ||
+        local < 0 || directory < 30 || local > directory - 30 || !xx_zip_read_exact_at(device, local, h, 30) ||
+        xx_rt_memcmp(h, "PK\3\4", 4) || (xx_data_get_u16(h + 6, 2, 0, false) & ~2U) || xx_data_get_u16(h + 8, 2, 0, false) != method ||
+        xx_data_get_u32(h + 14, 4, 0, false) != crc || xx_data_get_u32(h + 18, 4, 0, false) != packed || xx_data_get_u32(h + 22, 4, 0, false) != raw)
+        return false;
+    n = xx_data_get_u16(h + 26, 2, 0, false); extra = xx_data_get_u16(h + 28, 2, 0, false);
+    if ((size_t)n + 1 != length || (uint64_t)30 + n + extra + packed > (uint64_t)(directory - local) ||
+        !xx_zip_read_exact_at(device, local + 30, spelling, n)) return false;
+    for (i = 0; i < n; ++i) {
+        unsigned a = (unsigned char)name[i], b = spelling[i];
+        if (b < 32 || b >= 127 || a < 32 || a >= 127) return false;
+        if (a >= 'A' && a <= 'Z') a += 32;
+        if (b >= 'A' && b <= 'Z') b += 32;
+        if (a != b) return false;
+    }
+    xx_rt_memcpy(name, spelling, n);
+    return true;
+}
+
 bool xx_zip_parse_cd_entry(xx_zip *zip, xx_io_device *device, int64_t dev_size, int64_t curr_offset, xx_archive_record *rec, int64_t *entry_size_out)
 {
     uint8_t fixed[46];
@@ -965,6 +995,7 @@ bool xx_zip_parse_cd_entry(xx_zip *zip, xx_io_device *device, int64_t dev_size, 
 
     /* Read filename */
     if (fn_len > 0) {
+        size_t display_length = fn_len;
         if (fn_len < sizeof(stack_fn)) {
             fn_buf = stack_fn;
         } else {
@@ -981,14 +1012,15 @@ bool xx_zip_parse_cd_entry(xx_zip *zip, xx_io_device *device, int64_t dev_size, 
         }
         fn_buf[fn_len] = '\0';
         if (xx_rt_memchr(fn_buf, '\0', fn_len) != NULL) {
-            goto parse_failed;
+            if (!xx_zip_c_terminated_name(device, local_offset, zip->cd_offset, fn_buf, fn_len, flags, method, crc32, comp_size, uncomp_size)) goto parse_failed;
+            --display_length;
         }
 
         wchar_t *wfn = NULL;
         if ((flags & 0x0800) != 0) {
             wfn = xx_str_utf8_to_unicode(fn_buf);
         } else {
-            wfn = xx_zip_cp437_to_unicode(fn_buf, fn_len);
+            wfn = xx_zip_cp437_to_unicode(fn_buf, display_length);
         }
 
         bool name_set = xx_archive_record_set_original_name(rec, fn_buf);
@@ -996,7 +1028,7 @@ bool xx_zip_parse_cd_entry(xx_zip *zip, xx_io_device *device, int64_t dev_size, 
             (void)xx_archive_record_set_original_name_w(rec, wfn);
             xx_str_wfree(wfn);
         }
-        bool is_dir = fn_buf[fn_len - 1] == '/' || fn_buf[fn_len - 1] == '\\' || (external_attrs & 0x10) != 0;
+        bool is_dir = fn_buf[display_length - 1] == '/' || fn_buf[display_length - 1] == '\\' || (external_attrs & 0x10) != 0;
         if (fn_buf_is_alloc) {
             xx_mem_free(fn_buf);
             fn_buf_is_alloc = false;
@@ -1166,20 +1198,6 @@ bool xx_zip_resolve_record_data_offset_ex(xx_zip *zip, xx_archive_record *rec, u
 bool xx_zip_resolve_record_data_offset(xx_zip *zip, xx_archive_record *rec)
 {
     return xx_zip_resolve_record_data_offset_ex(zip, rec, NULL, NULL);
-}
-
-static const xx_var *xx_zip_find_option(const xx_list_s *options, uint32_t meta_id)
-{
-    if (!options || options->count == 0) {
-        return NULL;
-    }
-    for (size_t i = 0; i < options->count; ++i) {
-        const xx_meta *opt = (const xx_meta *)xx_list_at((const xx_list_t *)options, i);
-        if (opt && opt->meta_id == meta_id) {
-            return &opt->var;
-        }
-    }
-    return NULL;
 }
 
 static bool xx_zip_get_u64_limit(const Abstractformat *format, const xx_list_s *options, uint32_t meta_id, bool *present, uint64_t *limit)
@@ -3108,9 +3126,9 @@ bool xx_zip_unpack_current_archive_record(Abstractformat *self, xx_archive_recor
     }
 
     /* Look for unpack path option */
-    const xx_var *unpack_path_var = xx_zip_find_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
+    const xx_var *unpack_path_var = xx_format_find_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
     if (!unpack_path_var) {
-        unpack_path_var = xx_zip_find_option(&state->options, XX_META_ID_UNPACK_PATH);
+        unpack_path_var = xx_format_find_option(&state->options, XX_META_ID_UNPACK_PATH);
     }
 
     const char *unpack_path_str = NULL;
@@ -3745,7 +3763,7 @@ xx_archive_write_state *xx_zip_create_archive_records_writing(Abstractformat *se
     xx_mem_zero(wstate, sizeof(xx_zip_write_internal_state));
     wstate->current_offset = 0;
 
-    const xx_var *comment_var = xx_zip_find_option(&state->options, XX_META_ID_COMMENT);
+    const xx_var *comment_var = xx_format_find_option(&state->options, XX_META_ID_COMMENT);
     if (comment_var) {
         const char *c_str = xx_var_get_str(comment_var);
         if (c_str) {
@@ -3818,7 +3836,7 @@ bool xx_zip_pack_archive_record(Abstractformat *self, xx_archive_write_state *st
     }
 
     uint16_t method = 8; /* Default for files is Deflate */
-    const xx_var *opt_m = xx_zip_find_option(&state->options, XX_META_ID_COMPRESSION_METHOD);
+    const xx_var *opt_m = xx_format_find_option(&state->options, XX_META_ID_COMPRESSION_METHOD);
     if (opt_m) {
         method = (uint16_t)xx_var_get_u64(opt_m);
     }
@@ -3835,7 +3853,7 @@ bool xx_zip_pack_archive_record(Abstractformat *self, xx_archive_write_state *st
                 : method == 98U                                     ? XX_PPMD8_DEFAULT_ORDER
                 : (method == 14U || method == 33U || method == 95U) ? XX_LZMA_LEVEL_DEFAULT
                                                                     : XX_DEFLATE_LEVEL_DEFAULT;
-    const xx_var *opt_lvl = xx_zip_find_option(&state->options, XX_META_ID_COMPRESSION_LEVEL);
+    const xx_var *opt_lvl = xx_format_find_option(&state->options, XX_META_ID_COMPRESSION_LEVEL);
     if (opt_lvl) {
         level = (int)xx_var_get_i64(opt_lvl);
     }
@@ -3854,7 +3872,7 @@ bool xx_zip_pack_archive_record(Abstractformat *self, xx_archive_write_state *st
 
     uint32_t encryption_method = XX_ZIP_ENCRYPTION_NONE;
     bool has_encryption_selector = false;
-    const xx_var *opt_enc = xx_zip_find_option(&state->options, XX_META_ID_ENCRYPTION_METHOD);
+    const xx_var *opt_enc = xx_format_find_option(&state->options, XX_META_ID_ENCRYPTION_METHOD);
     if (opt_enc) {
         encryption_method = (uint32_t)xx_var_get_u64(opt_enc);
         has_encryption_selector = true;
