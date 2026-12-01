@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Generic facade over the shared nonexecuting tail-carve parser.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/binsh_sfx/xx_binsh_sfx.h"
 #include "xxfclib/memory/xx_memory.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -16,11 +17,7 @@ void xx_binsh_sfx_init(xx_binsh_sfx *r, xx_io_device *d, int64_t b)
     }
 }
 xx_binsh_sfx *xx_binsh_sfx_create(xx_io_device *d, int64_t b)
-{
-    xx_binsh_sfx *r = (xx_binsh_sfx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_binsh_sfx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_binsh_sfx, r, xx_binsh_sfx_init, d, b)
 void xx_binsh_sfx_destroy(xx_binsh_sfx *r)
 {
     xx_sun_java_binsh_destroy(r);

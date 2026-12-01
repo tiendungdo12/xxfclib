@@ -5,6 +5,7 @@
  * encoded packets are exported, including the original FFmpeg DATA-size-plus18/eight-zero-byte-footer convention; RMFFv1, multirate/linked DATA sections, encrypted/LIVE
  * layouts and codec decoding are unsupported. File limit64MiB, member limit4096. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/video/realmedia_rm/xx_realmedia_rm.h"
 #include "../../common/xx_audiovisual_components.h"
 static bool audiovisual_quick(Abstractformat *f, uint64_t n)
@@ -159,18 +160,9 @@ static bool audiovisual_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_realmedia_rm_init(xx_realmedia_rm *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_REALMEDIA_RM, "rm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_REALMEDIA_RM, "rm")
 xx_realmedia_rm *xx_realmedia_rm_create(xx_io_device *d, int64_t at)
-{
-    xx_realmedia_rm *r = (xx_realmedia_rm *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_realmedia_rm_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_realmedia_rm, r, xx_realmedia_rm_init, d, at)
 void xx_realmedia_rm_destroy(xx_realmedia_rm *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

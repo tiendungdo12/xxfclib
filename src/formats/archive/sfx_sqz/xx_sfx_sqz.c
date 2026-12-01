@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/sfx/xsfx.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/sfx_sqz/xx_sfx_sqz.h"
 #include "../../common/xx_sfx_carrier.h"
 
@@ -118,11 +119,7 @@ void xx_sfx_sqz_init(xx_sfx_sqz *r, xx_io_device *d, int64_t b)
     r->format.free_archive_records_reading = sfx_free_records;
 }
 xx_sfx_sqz *xx_sfx_sqz_create(xx_io_device *d, int64_t b)
-{
-    xx_sfx_sqz *r = (xx_sfx_sqz *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sfx_sqz_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_sqz, r, xx_sfx_sqz_init, d, b)
 void xx_sfx_sqz_destroy(xx_sfx_sqz *r)
 {
     if (r) {
@@ -131,12 +128,7 @@ void xx_sfx_sqz_destroy(xx_sfx_sqz *r)
     }
 }
 void xx_sfx_sqz_free(xx_sfx_sqz *r)
-{
-    if (r) {
-        xx_sfx_sqz_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_sfx_sqz_destroy)
 bool xx_sfx_sqz_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

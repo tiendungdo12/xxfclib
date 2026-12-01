@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://nwchemgit.github.io/Input-and-Output.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/nwchem_input/xx_nwchem_input.h"
 #include "../../common/xx_quantum_chemistry_input.h"
 
@@ -122,18 +123,9 @@ done:
 }
 
 void xx_nwchem_input_init(xx_nwchem_input *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_NWCHEM_INPUT, "nwchem_input");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_NWCHEM_INPUT, "nwchem_input")
 xx_nwchem_input *xx_nwchem_input_create(xx_io_device *d, int64_t b)
-{
-    xx_nwchem_input *r = (xx_nwchem_input *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nwchem_input_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nwchem_input, r, xx_nwchem_input_init, d, b)
 void xx_nwchem_input_destroy(xx_nwchem_input *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

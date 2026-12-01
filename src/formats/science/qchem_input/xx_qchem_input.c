@@ -6,6 +6,7 @@
  * coordinates for H through Xe and consistent charge/spin electron parity. Original settings/molecule sections exported; includes, basis/ECP blocks, fragments, variables
  * and job chains declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/qchem_input/xx_qchem_input.h"
 #include "../../common/xx_component_text.h"
 
@@ -111,18 +112,9 @@ static bool scene_bitmap_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_qchem_input_init(xx_qchem_input *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_QCHEM_INPUT, "inp");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_QCHEM_INPUT, "inp")
 xx_qchem_input *xx_qchem_input_create(xx_io_device *d, int64_t at)
-{
-    xx_qchem_input *r = (xx_qchem_input *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_qchem_input_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_qchem_input, r, xx_qchem_input_init, d, at)
 void xx_qchem_input_destroy(xx_qchem_input *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

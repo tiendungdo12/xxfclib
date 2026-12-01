@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://www.cisco.com/c/en/us/td/docs/net_mgmt/netflow_collection_engine/3-6/user/guide/format.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/netflow_datagram/xx_netflow_datagram.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_network_fields.h"
@@ -31,18 +32,9 @@ done:
 }
 
 void xx_netflow_datagram_init(xx_netflow_datagram *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_NETFLOW_DATAGRAM, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_NETFLOW_DATAGRAM, "bin")
 xx_netflow_datagram *xx_netflow_datagram_create(xx_io_device *d, int64_t b)
-{
-    xx_netflow_datagram *r = (xx_netflow_datagram *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_netflow_datagram_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_netflow_datagram, r, xx_netflow_datagram_init, d, b)
 void xx_netflow_datagram_destroy(xx_netflow_datagram *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

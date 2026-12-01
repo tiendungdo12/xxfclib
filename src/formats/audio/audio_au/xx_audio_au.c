@@ -3,6 +3,7 @@
  * Independently implemented from: https://raw.githubusercontent.com/libsndfile/libsndfile/master/src/au.c
  * Stored encoded components only; no rendering or external-resource access.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/audio_au/xx_audio_au.h"
 #include "../../common/xx_binary_cursor.h"
 
@@ -47,18 +48,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_audio_au_init(xx_audio_au *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AUDIO_AU, "au");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AUDIO_AU, "au")
 xx_audio_au *xx_audio_au_create(xx_io_device *d, int64_t b)
-{
-    xx_audio_au *r = (xx_audio_au *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_audio_au_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_audio_au, r, xx_audio_au_init, d, b)
 void xx_audio_au_destroy(xx_audio_au *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

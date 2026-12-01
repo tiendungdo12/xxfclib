@@ -6,6 +6,7 @@
  * material/scene/light and RGB24 raw-hex thumbnail chunks. Original sections exported. NonASCII locale text, CodePage/MaterialEx/binary vertices/other extensions and
  * external loading declined. Bounded32MiB input storage and4096 exported components.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/metasequoia_mqo/xx_metasequoia_mqo.h"
 #include "../../common/xx_component_text.h"
 
@@ -236,18 +237,9 @@ static bool graphics_text_parse(Abstractformat *f, pm_stream *s, const uint8_t *
 }
 
 void xx_metasequoia_mqo_init(xx_metasequoia_mqo *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_METASEQUOIA_MQO, "mqo");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_METASEQUOIA_MQO, "mqo")
 xx_metasequoia_mqo *xx_metasequoia_mqo_create(xx_io_device *d, int64_t at)
-{
-    xx_metasequoia_mqo *r = (xx_metasequoia_mqo *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_metasequoia_mqo_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_metasequoia_mqo, r, xx_metasequoia_mqo_init, d, at)
 void xx_metasequoia_mqo_destroy(xx_metasequoia_mqo *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

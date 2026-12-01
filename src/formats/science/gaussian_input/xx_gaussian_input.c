@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://gaussian.com/input/ */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/gaussian_input/xx_gaussian_input.h"
 #include "../../common/xx_quantum_chemistry_input.h"
 
@@ -92,18 +93,9 @@ done:
 }
 
 void xx_gaussian_input_init(xx_gaussian_input *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GAUSSIAN_INPUT, "gaussian_input");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GAUSSIAN_INPUT, "gaussian_input")
 xx_gaussian_input *xx_gaussian_input_create(xx_io_device *d, int64_t b)
-{
-    xx_gaussian_input *r = (xx_gaussian_input *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gaussian_input_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gaussian_input, r, xx_gaussian_input_init, d, b)
 void xx_gaussian_input_destroy(xx_gaussian_input *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

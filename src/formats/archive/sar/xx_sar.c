@@ -2,6 +2,7 @@
  * SAR.DOC / XArchive archives/xsar.cpp: LHA level 0/1, tags LH0/LH4/LH5.
  * Reuse the complete checked LHA member-header grammar with a selected-only
  * tag policy. Decoding uses the library's existing LZH and CRC algorithms. */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/sar/xx_sar.h"
 #include "xxfclib/algo/lzh/xx_lzh.h"
 #include "xxfclib/algo/crc/xx_crc.h"
@@ -181,22 +182,13 @@ void xx_sar_init(xx_sar *r, xx_io_device *d, int64_t base)
     }
 }
 xx_sar *xx_sar_create(xx_io_device *d, int64_t base)
-{
-    xx_sar *r = (xx_sar *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sar_init(r, d, base);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sar, r, xx_sar_init, d, base)
 void xx_sar_destroy(xx_sar *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_sar_free(xx_sar *r)
-{
-    if (r) {
-        xx_sar_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_sar_destroy)
 bool xx_sar_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/tic80/xx_tic80.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -108,11 +109,7 @@ void xx_tic80_init(xx_tic80 *reader, xx_io_device *device, int64_t base_address)
     reader->format.get_memory_map = xx_tic80_get_memory_map;
 }
 xx_tic80 *xx_tic80_create(xx_io_device *device, int64_t base_address)
-{
-    xx_tic80 *reader = (xx_tic80 *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_tic80_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tic80, reader, xx_tic80_init, device, base_address)
 void xx_tic80_destroy(xx_tic80 *reader)
 {
     if (!reader) return;

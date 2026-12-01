@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/aosp-mirror/platform_frameworks_base/blob/master/libs/androidfw/include/androidfw/ResourceTypes.h */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/android_resources_arsc/xx_android_resources_arsc.h"
 #include "../../common/xx_serialized_value_helpers.h"
 
@@ -133,18 +134,9 @@ done:
 }
 
 void xx_android_resources_arsc_init(xx_android_resources_arsc *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ANDROID_RESOURCES_ARSC, "arsc");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ANDROID_RESOURCES_ARSC, "arsc")
 xx_android_resources_arsc *xx_android_resources_arsc_create(xx_io_device *d, int64_t b)
-{
-    xx_android_resources_arsc *r = (xx_android_resources_arsc *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_android_resources_arsc_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_android_resources_arsc, r, xx_android_resources_arsc_init, d, b)
 void xx_android_resources_arsc_destroy(xx_android_resources_arsc *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

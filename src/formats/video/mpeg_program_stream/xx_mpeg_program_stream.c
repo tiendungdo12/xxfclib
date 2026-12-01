@@ -5,6 +5,7 @@
  * Encoded packets are exported; clean packet-boundary EOF or a terminal program-end marker is required. Zero-length PES, encryption, DVD private substream interpretation
  * and elementary codec decoding are unsupported. File limit64MiB, member limit4096. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/video/mpeg_program_stream/xx_mpeg_program_stream.h"
 #include "../../common/xx_audiovisual_components.h"
 static bool ps_value(audiovisual_bits *q, unsigned count, uint32_t expect)
@@ -160,18 +161,9 @@ static bool audiovisual_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_mpeg_program_stream_init(xx_mpeg_program_stream *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_MPEG_PROGRAM_STREAM, "mpg");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_MPEG_PROGRAM_STREAM, "mpg")
 xx_mpeg_program_stream *xx_mpeg_program_stream_create(xx_io_device *d, int64_t at)
-{
-    xx_mpeg_program_stream *r = (xx_mpeg_program_stream *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_mpeg_program_stream_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_mpeg_program_stream, r, xx_mpeg_program_stream_init, d, at)
 void xx_mpeg_program_stream_destroy(xx_mpeg_program_stream *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

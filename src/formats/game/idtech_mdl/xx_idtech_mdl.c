@@ -5,6 +5,7 @@
  * finite header/texture coordinates and normal indices. Exports skin planes, texcoords, triangles and encoded frame data; grouped skins/frames, rendering and external
  * palettes unsupported.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/idtech_mdl/xx_idtech_mdl.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -33,11 +34,7 @@ static bool take(Abstractformat *f, uint64_t *at, uint64_t end, void *p, size_t 
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i)
-        if (overlap(at, n, (uint64_t)(s->items[i].offset - f->base_address), (uint64_t)s->items[i].size)) return false;
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    return pm_add_disjoint(f, s, name, at, n, total, 4096);
 }
 static bool finite32(const uint8_t *p, bool be)
 {
@@ -99,18 +96,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_idtech_mdl_init(xx_idtech_mdl *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_IDTECH_MDL, "mdl");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_IDTECH_MDL, "mdl")
 xx_idtech_mdl *xx_idtech_mdl_create(xx_io_device *d, int64_t b)
-{
-    xx_idtech_mdl *r = (xx_idtech_mdl *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_idtech_mdl_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_idtech_mdl, r, xx_idtech_mdl_init, d, b)
 void xx_idtech_mdl_destroy(xx_idtech_mdl *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

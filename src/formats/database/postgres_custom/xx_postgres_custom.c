@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/postgres/postgres/blob/REL_16_STABLE/src/bin/pg_dump/pg_backup_custom.c */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/database/postgres_custom/xx_postgres_custom.h"
 #include "../../common/xx_serialized_value_helpers.h"
 
@@ -95,18 +96,9 @@ done:
 }
 
 void xx_postgres_custom_init(xx_postgres_custom *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_POSTGRES_CUSTOM, "dump");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_POSTGRES_CUSTOM, "dump")
 xx_postgres_custom *xx_postgres_custom_create(xx_io_device *d, int64_t b)
-{
-    xx_postgres_custom *r = (xx_postgres_custom *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_postgres_custom_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_postgres_custom, r, xx_postgres_custom_init, d, b)
 void xx_postgres_custom_destroy(xx_postgres_custom *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

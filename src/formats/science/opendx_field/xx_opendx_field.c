@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://www.ks.uiuc.edu/Research/vmd/plugins/molfile/dxplugin.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/opendx_field/xx_opendx_field.h"
 #include "../../common/xx_scientific_text.h"
 static bool dx_next(scientific_text_lines *c, scientific_text_token *line)
@@ -79,18 +80,9 @@ done:
 }
 
 void xx_opendx_field_init(xx_opendx_field *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_OPENDX_FIELD, "opendx_field");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_OPENDX_FIELD, "opendx_field")
 xx_opendx_field *xx_opendx_field_create(xx_io_device *d, int64_t b)
-{
-    xx_opendx_field *r = (xx_opendx_field *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_opendx_field_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_opendx_field, r, xx_opendx_field_init, d, b)
 void xx_opendx_field_destroy(xx_opendx_field *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/sqlite/sqlite/blob/master/src/pager.c */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/database/sqlite_rollback_journal/xx_sqlite_rollback_journal.h"
 #include "../../common/xx_phylogenetic_text.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -58,18 +59,9 @@ done:
 }
 
 void xx_sqlite_rollback_journal_init(xx_sqlite_rollback_journal *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SQLITE_ROLLBACK_JOURNAL, "sqlite_rollback_journal");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SQLITE_ROLLBACK_JOURNAL, "sqlite_rollback_journal")
 xx_sqlite_rollback_journal *xx_sqlite_rollback_journal_create(xx_io_device *d, int64_t b)
-{
-    xx_sqlite_rollback_journal *r = (xx_sqlite_rollback_journal *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sqlite_rollback_journal_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sqlite_rollback_journal, r, xx_sqlite_rollback_journal_init, d, b)
 void xx_sqlite_rollback_journal_destroy(xx_sqlite_rollback_journal *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

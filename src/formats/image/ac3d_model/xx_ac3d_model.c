@@ -5,6 +5,7 @@
  * records. Unknown fields, lights, subdivision and external resources unsupported. Original typed sections remain encoded. Limits64MiB input,4096 components; encoded
  * assets are never executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/ac3d_model/xx_ac3d_model.h"
 #include "../../common/xx_component_text.h"
 
@@ -202,18 +203,9 @@ static bool model_image_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_ac3d_model_init(xx_ac3d_model *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_AC3D_MODEL, "ac");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_AC3D_MODEL, "ac")
 xx_ac3d_model *xx_ac3d_model_create(xx_io_device *d, int64_t at)
-{
-    xx_ac3d_model *r = (xx_ac3d_model *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_ac3d_model_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ac3d_model, r, xx_ac3d_model_init, d, at)
 void xx_ac3d_model_destroy(xx_ac3d_model *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

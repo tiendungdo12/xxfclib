@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/openssh/openssh-portable/blob/master/PROTOCOL.key */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/openssh_private_key/xx_openssh_private_key.h"
 #include "../../common/xx_container_wire_helpers.h"
 
@@ -55,18 +56,9 @@ done:
 }
 
 void xx_openssh_private_key_init(xx_openssh_private_key *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_OPENSSH_PRIVATE_KEY, "openssh");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_OPENSSH_PRIVATE_KEY, "openssh")
 xx_openssh_private_key *xx_openssh_private_key_create(xx_io_device *d, int64_t b)
-{
-    xx_openssh_private_key *r = (xx_openssh_private_key *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_openssh_private_key_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_openssh_private_key, r, xx_openssh_private_key_init, d, b)
 void xx_openssh_private_key_destroy(xx_openssh_private_key *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

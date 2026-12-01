@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Wire specification: https://www.sas.com/content/dam/sasdam/documents/20260302/record-layout-of-a-sas-version-5-or-6-data-set-in-sas-transport-xport-format.pdf */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/sas_xport/xx_sas_xport.h"
 #include "../../common/xx_binary_cursor.h"
 
@@ -64,18 +65,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_sas_xport_init(xx_sas_xport *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SAS_XPORT, "sas_xport");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SAS_XPORT, "sas_xport")
 xx_sas_xport *xx_sas_xport_create(xx_io_device *d, int64_t b)
-{
-    xx_sas_xport *r = (xx_sas_xport *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sas_xport_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sas_xport, r, xx_sas_xport_init, d, b)
 void xx_sas_xport_destroy(xx_sas_xport *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

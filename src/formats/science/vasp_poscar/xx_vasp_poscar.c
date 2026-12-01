@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://vasp.at/wiki/POSCAR */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/vasp_poscar/xx_vasp_poscar.h"
 #include "../../common/xx_quantum_chemistry_input.h"
 
@@ -65,18 +66,9 @@ done:
 }
 
 void xx_vasp_poscar_init(xx_vasp_poscar *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_VASP_POSCAR, "vasp_poscar");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_VASP_POSCAR, "vasp_poscar")
 xx_vasp_poscar *xx_vasp_poscar_create(xx_io_device *d, int64_t b)
-{
-    xx_vasp_poscar *r = (xx_vasp_poscar *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_vasp_poscar_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_vasp_poscar, r, xx_vasp_poscar_init, d, b)
 void xx_vasp_poscar_destroy(xx_vasp_poscar *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

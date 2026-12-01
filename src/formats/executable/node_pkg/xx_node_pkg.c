@@ -24,6 +24,7 @@
  * snapshot root; a script that exists only as code cache becomes
  * "<name>.jsc". Nothing is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/node_pkg/xx_node_pkg.h"
 #include "../../common/xx_executable_carrier.h"
 #include "xxfclib/json/xx_json.h"
@@ -230,18 +231,9 @@ done:
 }
 
 void xx_node_pkg_init(xx_node_pkg *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_NODE_PKG, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_NODE_PKG, "exe")
 xx_node_pkg *xx_node_pkg_create(xx_io_device *d, int64_t b)
-{
-    xx_node_pkg *r = (xx_node_pkg *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_node_pkg_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_node_pkg, r, xx_node_pkg_init, d, b)
 void xx_node_pkg_destroy(xx_node_pkg *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

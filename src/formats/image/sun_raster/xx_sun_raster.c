@@ -3,6 +3,7 @@
  * Independently implemented from: https://www.cs.cmu.edu/~maxwell/misc/vascHelpPages/sunRasterFormat.html,
  * https://gitlab.gnome.org/GNOME/gimp/-/blob/master/plug-ins/common/file-sunras.c Stored encoded component extraction; no media decoding claims.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/sun_raster/xx_sun_raster.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -63,18 +64,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_sun_raster_init(xx_sun_raster *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SUN_RASTER, "sun_raster");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SUN_RASTER, "sun_raster")
 xx_sun_raster *xx_sun_raster_create(xx_io_device *d, int64_t b)
-{
-    xx_sun_raster *r = (xx_sun_raster *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sun_raster_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sun_raster, r, xx_sun_raster_init, d, b)
 void xx_sun_raster_destroy(xx_sun_raster *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -1,3 +1,4 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  *
@@ -48,6 +49,7 @@
  * Verified byte for byte against reference output for all 140 samples.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/winlink/xx_winlink.h"
 #include "../../common/xx_format_options.h"
@@ -83,6 +85,7 @@
 /* Bound the payload before anything is read or allocated for it.  A WinLink
  * member is one file off an install disk; these limits refuse a container
  * claiming an extent no such disk ever held. */
+#include "../../xx_format_small_templates.h"
 #define XX_WINLINK_MAX_PACKED ((int64_t)128 * 1024 * 1024)
 #define XX_WINLINK_MAX_OUTPUT ((size_t)256U * 1024U * 1024U)
 
@@ -474,51 +477,17 @@ static bool xx_winlink_decode(Abstractformat *self, const xx_winlink_member *mem
 static void xx_winlink_vtable_destroy(Abstractformat *self);
 
 void xx_winlink_init(xx_winlink *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_WINLINK_FILE_TYPE;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-winlink");
-    xx_format_set_extension(&archive->format, "_xe");
-    archive->format.check_is_valid = xx_winlink_check_is_valid;
-    archive->format.handle_base_info = xx_winlink_handle_base_info;
-    archive->format.get_format_size = xx_winlink_get_format_size;
-    archive->format.get_number_of_archive_records = xx_winlink_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_winlink_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_winlink_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_winlink_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_winlink_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_winlink_free_archive_records_reading;
-    archive->format.destroy = xx_winlink_vtable_destroy;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_WINLINK_FILE_TYPE,
+    "application/x-winlink", "_xe", xx_winlink, archive->format.destroy = xx_winlink_vtable_destroy;)
 
 xx_winlink *xx_winlink_create(xx_io_device *device, int64_t base_address)
-{
-    xx_winlink *archive = (xx_winlink *)xx_mem_alloc(sizeof(*archive));
-
-    if (!archive) return NULL;
-    xx_winlink_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_EARLY_BODY(xx_winlink, archive, xx_winlink_init, device, base_address)
 
 void xx_winlink_destroy(xx_winlink *archive)
-{
-    if (!archive) return;
-    if (archive->format.close) archive->format.close(&archive->format);
-    xx_format_cleanup_extra_parameters(&archive->format);
-    archive->number_of_records = 0U;
-}
+XX_ARCHIVE_DESTROY_BODY(archive)
 
 void xx_winlink_free(xx_winlink *archive)
-{
-    if (!archive) return;
-    xx_winlink_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_winlink_destroy)
 
 static void xx_winlink_vtable_destroy(Abstractformat *self)
 {
@@ -529,13 +498,7 @@ static void xx_winlink_vtable_destroy(Abstractformat *self)
 
 bool xx_winlink_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
-    xx_winlink_stream *stream;
-
-    if (!self || (pd && xx_pd_is_stopped(pd))) return false;
-    stream = xx_winlink_parse(self, pd);
-    if (!stream) return false;
-    xx_winlink_stream_free(stream);
-    return true;
+    XX_ARCHIVE_VALID_BODY(xx_winlink_stream, xx_winlink_parse, xx_winlink_stream_free)
 }
 
 bool xx_winlink_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
@@ -562,14 +525,12 @@ bool xx_winlink_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_winlink_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0;
-    return self->is_valid ? self->format_size : 0;
+    return xx_archive_size_cached(self, pd, 0, true);
 }
 
 uint64_t xx_winlink_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return self->is_valid ? ((xx_winlink *)self)->number_of_records : 0U;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_winlink *)self)->number_of_records, true)
 }
 
 /* ----------------------------------------------------------- records --- */
@@ -630,13 +591,7 @@ const xx_archive_record *xx_winlink_get_current_archive_record(Abstractformat *s
 
 bool xx_winlink_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    (void)pd;
-    if (!self || !state || state->format != self) return false;
-    /* A WinLink container holds exactly one member. */
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_IGNORE_PD_BODY(self, state, pd)
 }
 
 bool xx_winlink_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)

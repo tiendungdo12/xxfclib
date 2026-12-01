@@ -3,6 +3,7 @@
  * Layout reference: https://github.com/libretro/libretro-fceumm/blob/master/src/ines.c
  * Independently implemented bounded parser; input ownership remains with caller.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/nes_rom/xx_nes_rom.h"
 #include "../../xx_payload_members.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -53,11 +54,7 @@ void xx_nes_rom_init(xx_nes_rom *r, xx_io_device *d, int64_t b)
     }
 }
 xx_nes_rom *xx_nes_rom_create(xx_io_device *d, int64_t b)
-{
-    xx_nes_rom *r = (xx_nes_rom *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nes_rom_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nes_rom, r, xx_nes_rom_init, d, b)
 void xx_nes_rom_destroy(xx_nes_rom *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

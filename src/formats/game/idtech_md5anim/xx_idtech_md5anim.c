@@ -5,6 +5,7 @@
  * ordered frame IDs, finite values and reconstructed quaternion XYZ norms. Up to1024 frames/256 joints; original text components exported. Escaped/nonASCII names,
  * comments after the final frame and playback unsupported. File limit64MiB, member limit4096. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/idtech_md5anim/xx_idtech_md5anim.h"
 #include "../../common/xx_audiovisual_components.h"
 typedef struct lex {
@@ -192,18 +193,9 @@ static bool audiovisual_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_idtech_md5anim_init(xx_idtech_md5anim *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_IDTECH_MD5ANIM, "md5anim");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_IDTECH_MD5ANIM, "md5anim")
 xx_idtech_md5anim *xx_idtech_md5anim_create(xx_io_device *d, int64_t at)
-{
-    xx_idtech_md5anim *r = (xx_idtech_md5anim *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_idtech_md5anim_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_idtech_md5anim, r, xx_idtech_md5anim_init, d, at)
 void xx_idtech_md5anim_destroy(xx_idtech_md5anim *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

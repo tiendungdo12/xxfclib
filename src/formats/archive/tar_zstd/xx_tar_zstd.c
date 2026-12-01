@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/tar_zstd/xx_tar_zstd.h"
 #include "../../common/xx_format_options.h"
 #include "xx_tar_zstd_private.h"
@@ -374,11 +375,7 @@ void xx_tar_zstd_init(xx_tar_zstd *tar_zstd, xx_io_device *dev, int64_t base_add
 }
 
 xx_tar_zstd *xx_tar_zstd_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_tar_zstd *tar_zstd = (xx_tar_zstd *)xx_mem_alloc(sizeof(*tar_zstd));
-    if (tar_zstd) xx_tar_zstd_init(tar_zstd, dev, base_address);
-    return tar_zstd;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tar_zstd, tar_zstd, xx_tar_zstd_init, dev, base_address)
 
 void xx_tar_zstd_destroy(xx_tar_zstd *tar_zstd)
 {
@@ -400,11 +397,7 @@ static void xx_tar_zstd_vtable_destroy(Abstractformat *self)
 }
 
 void xx_tar_zstd_free(xx_tar_zstd *tar_zstd)
-{
-    if (!tar_zstd) return;
-    xx_tar_zstd_destroy(tar_zstd);
-    xx_mem_free(tar_zstd);
-}
+XX_ARCHIVE_FREE_BODY(tar_zstd, xx_tar_zstd_destroy)
 
 bool xx_tar_zstd_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {

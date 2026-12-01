@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/dotnet/xx_dotnet.h"
 #include "xxfclib/memory/xx_memory.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -22,11 +23,7 @@ void xx_dotnet_init(xx_dotnet *reader, xx_io_device *device, int64_t base)
 }
 
 xx_dotnet *xx_dotnet_create(xx_io_device *device, int64_t base)
-{
-    xx_dotnet *reader = (xx_dotnet *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_dotnet_init(reader, device, base);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dotnet, reader, xx_dotnet_init, device, base)
 
 void xx_dotnet_destroy(xx_dotnet *reader)
 {

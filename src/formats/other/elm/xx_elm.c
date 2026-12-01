@@ -1,3 +1,4 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  *
@@ -7,6 +8,7 @@
  * the last declared payload; it is bounded printable CSS containing
  * .mstheme near its start and is never emitted as a guessed extra member.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/other/elm/xx_elm.h"
 #include "../../common/xx_format_options.h"
@@ -205,42 +207,14 @@ fail:
 }
 
 void xx_elm_init(xx_elm *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_FILE_TYPE_ELM;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-elm-theme");
-    xx_format_set_extension(&archive->format, "elm");
-    archive->format.check_is_valid = xx_elm_check_is_valid;
-    archive->format.handle_base_info = xx_elm_handle_base_info;
-    archive->format.get_format_size = xx_elm_get_format_size;
-    archive->format.get_number_of_archive_records = xx_elm_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_elm_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_elm_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_elm_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_elm_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_elm_free_archive_records_reading;
-    archive->format.destroy = xx_elm_vtable_destroy;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_FILE_TYPE_ELM,
+    "application/x-elm-theme", "elm", xx_elm, archive->format.destroy = xx_elm_vtable_destroy;)
 
 xx_elm *xx_elm_create(xx_io_device *device, int64_t base_address)
-{
-    xx_elm *archive = (xx_elm *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_elm_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_elm, archive, xx_elm_init, device, base_address)
 
 void xx_elm_destroy(xx_elm *archive)
-{
-    if (!archive) return;
-    if (archive->format.close) archive->format.close(&archive->format);
-    xx_format_cleanup_extra_parameters(&archive->format);
-    archive->number_of_records = 0U;
-}
+XX_ARCHIVE_DESTROY_BODY(archive)
 
 void xx_elm_free(xx_elm *archive)
 {
@@ -293,14 +267,12 @@ bool xx_elm_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_elm_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0;
-    return self->is_valid ? self->format_size : 0;
+    return xx_archive_size_cached(self, pd, 0, true);
 }
 
 uint64_t xx_elm_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return self->is_valid ? ((xx_elm *)self)->number_of_records : 0U;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_elm *)self)->number_of_records, true)
 }
 
 static bool xx_elm_set_record(xx_archive_record *record, const xx_elm_member *member)
@@ -319,25 +291,7 @@ static bool xx_elm_set_record(xx_archive_record *record, const xx_elm_member *me
 
 xx_archive_record_state *xx_elm_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)
 {
-    xx_elm_stream *stream = xx_elm_parse(self, pd);
-    xx_archive_record_state *state;
-    if (!stream) return NULL;
-    state = (xx_archive_record_state *)xx_mem_alloc(sizeof(*state));
-    if (!state) {
-        xx_elm_stream_free(stream);
-        return NULL;
-    }
-    xx_archive_record_state_init(state, self);
-    state->internal_state = stream;
-    state->free_internal = xx_elm_stream_free;
-    state->total_records = (int64_t)stream->count;
-    if (!xx_format_append_options(&state->options, options) || !xx_elm_set_record(&state->current_record, &stream->items[0])) {
-        xx_archive_record_state_free(state);
-        return NULL;
-    }
-    state->has_record = true;
-    state->current_index = 0;
-    return state;
+    XX_ARCHIVE_RECORDS_CREATE_BODY(xx_elm_stream, xx_elm_parse, xx_elm_stream_free, xx_elm_set_record)
 }
 
 const xx_archive_record *xx_elm_get_current_archive_record(Abstractformat *self, xx_archive_record_state *state)

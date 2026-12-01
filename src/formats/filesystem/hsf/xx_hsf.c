@@ -1,3 +1,4 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  *
@@ -18,6 +19,7 @@
  * rejected after one 16-byte read.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/filesystem/hsf/xx_hsf.h"
 #include "../../common/xx_format_options.h"
@@ -570,11 +572,7 @@ void xx_hsf_init(xx_hsf *hsf, xx_io_device *dev, int64_t base_address)
 }
 
 xx_hsf *xx_hsf_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_hsf *hsf = (xx_hsf *)xx_mem_alloc(sizeof(*hsf));
-    if (hsf) xx_hsf_init(hsf, dev, base_address);
-    return hsf;
-}
+XX_ARCHIVE_CREATE_BODY(xx_hsf, hsf, xx_hsf_init, dev, base_address)
 
 void xx_hsf_destroy(xx_hsf *hsf)
 {
@@ -648,14 +646,12 @@ bool xx_hsf_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_hsf_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_hsf_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return ((xx_hsf *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_hsf *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_hsf_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

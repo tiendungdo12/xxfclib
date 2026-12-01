@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/PicoQuant/PicoQuant-Time-Tagged-File-Format-Demos */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/photontiming_phu/xx_photontiming_phu.h"
 #include "../../common/xx_binary_records.h"
 
@@ -119,18 +120,9 @@ done:
 }
 
 void xx_photontiming_phu_init(xx_photontiming_phu *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_PHOTONTIMING_PHU, "photontiming_phu");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_PHOTONTIMING_PHU, "photontiming_phu")
 xx_photontiming_phu *xx_photontiming_phu_create(xx_io_device *d, int64_t b)
-{
-    xx_photontiming_phu *r = (xx_photontiming_phu *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_photontiming_phu_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_photontiming_phu, r, xx_photontiming_phu_init, d, b)
 void xx_photontiming_phu_destroy(xx_photontiming_phu *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -6,6 +6,7 @@
  * links. Original typed chunks exported; external animation links, animation base-keyframe extensions and unknown chunks declined. Bone-name bytes excluded from the
  * historical declared bone chunk length are validated and retained. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/ogre_skeleton/xx_ogre_skeleton.h"
 #include "../../common/xx_component_binary.h"
 
@@ -135,18 +136,9 @@ done:
 }
 
 void xx_ogre_skeleton_init(xx_ogre_skeleton *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_OGRE_SKELETON, "skeleton");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_OGRE_SKELETON, "skeleton")
 xx_ogre_skeleton *xx_ogre_skeleton_create(xx_io_device *d, int64_t at)
-{
-    xx_ogre_skeleton *r = (xx_ogre_skeleton *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_ogre_skeleton_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ogre_skeleton, r, xx_ogre_skeleton_init, d, at)
 void xx_ogre_skeleton_destroy(xx_ogre_skeleton *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -1,7 +1,9 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/formats/filesystem/gpt/xx_gpt.h"
@@ -666,35 +668,11 @@ static bool xx_gpt_safe_name(const char *name)
 /* ------------------------------------------------------------------ */
 
 void xx_gpt_init(xx_gpt *gpt, xx_io_device *dev, int64_t base_address)
-{
-    if (!gpt) return;
-    xx_mem_zero(gpt, sizeof(*gpt));
-    xx_format_init(&gpt->format, dev, base_address);
-    gpt->format.endian = XX_ENDIAN_LITTLE;
-    gpt->format.file_type = XX_GPT_FILE_TYPE;
-    gpt->format.format_type = XX_TYPE_ARCHIVE;
-    gpt->format.is_archive = true;
-    xx_format_set_mime_type(&gpt->format, "application/x-gpt");
-    xx_format_set_extension(&gpt->format, "img");
-    gpt->format.check_is_valid = xx_gpt_check_is_valid;
-    gpt->format.handle_base_info = xx_gpt_handle_base_info;
-    gpt->format.get_format_size = xx_gpt_get_format_size;
-    gpt->format.get_number_of_archive_records = xx_gpt_get_number_of_archive_records;
-    gpt->format.create_archive_records_reading = xx_gpt_create_archive_records_reading;
-    gpt->format.get_current_archive_record = xx_gpt_get_current_archive_record;
-    gpt->format.unpack_current_archive_record = xx_gpt_unpack_current_archive_record;
-    gpt->format.archive_record_move_to_next = xx_gpt_archive_record_move_to_next;
-    gpt->format.free_archive_records_reading = xx_gpt_free_archive_records_reading;
-    gpt->format.destroy = xx_gpt_vtable_destroy;
-    gpt->archive_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(gpt, dev, base_address, XX_ENDIAN_LITTLE, XX_GPT_FILE_TYPE,
+    "application/x-gpt", "img", xx_gpt, gpt->format.destroy = xx_gpt_vtable_destroy; gpt->archive_end = -1;)
 
 xx_gpt *xx_gpt_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_gpt *gpt = (xx_gpt *)xx_mem_alloc(sizeof(*gpt));
-    if (gpt) xx_gpt_init(gpt, dev, base_address);
-    return gpt;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gpt, gpt, xx_gpt_init, dev, base_address)
 
 void xx_gpt_destroy(xx_gpt *gpt)
 {
@@ -775,14 +753,12 @@ bool xx_gpt_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_gpt_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_gpt_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return ((xx_gpt *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_gpt *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_gpt_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

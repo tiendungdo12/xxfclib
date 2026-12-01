@@ -16,6 +16,7 @@
  * is still listed but cannot be unpacked.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/filesystem/blindwrite_5_6_image/xx_blindwrite_5_6_image.h"
@@ -606,11 +607,7 @@ void xx_blindwrite_5_6_image_init(xx_blindwrite_5_6_image *archive, xx_io_device
 }
 
 xx_blindwrite_5_6_image *xx_blindwrite_5_6_image_create(xx_io_device *device, int64_t base_address)
-{
-    xx_blindwrite_5_6_image *archive = (xx_blindwrite_5_6_image *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_blindwrite_5_6_image_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_blindwrite_5_6_image, archive, xx_blindwrite_5_6_image_init, device, base_address)
 
 void xx_blindwrite_5_6_image_destroy(xx_blindwrite_5_6_image *archive)
 {

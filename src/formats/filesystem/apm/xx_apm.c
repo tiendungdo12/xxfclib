@@ -1,7 +1,10 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/filesystem/apm/xx_apm.h"
 #include "../../common/xx_format_options.h"
@@ -79,17 +82,7 @@ static void xx_apm_vtable_destroy(Abstractformat *self);
  * used because a disk image is routinely larger than 2 GiB. */
 static bool xx_apm_read_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    uint8_t *out = (uint8_t *)data;
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t got = xx_io_read(device, out + done, size - done);
-        if (got <= 0 || (size_t)got > size - done) return false;
-        done += (size_t)got;
-    }
-    return true;
+    return (data != NULL || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 /* base + blocks * unit, refusing anything that does not fit in int64_t. */
@@ -455,11 +448,7 @@ void xx_apm_init(xx_apm *apm, xx_io_device *dev, int64_t base_address)
 }
 
 xx_apm *xx_apm_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_apm *apm = (xx_apm *)xx_mem_alloc(sizeof(*apm));
-    if (apm) xx_apm_init(apm, dev, base_address);
-    return apm;
-}
+XX_ARCHIVE_CREATE_BODY(xx_apm, apm, xx_apm_init, dev, base_address)
 
 void xx_apm_destroy(xx_apm *apm)
 {
@@ -535,14 +524,12 @@ bool xx_apm_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_apm_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_apm_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return ((xx_apm *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_apm *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_apm_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

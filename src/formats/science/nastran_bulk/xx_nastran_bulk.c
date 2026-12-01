@@ -6,6 +6,7 @@
  * resolved local node references. Original mesh cards exported; solver/external includes/large-field/property/constraint/load extensions declined. Bounded32MiB
  * input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/nastran_bulk/xx_nastran_bulk.h"
 #include "../../common/xx_component_text.h"
 
@@ -179,18 +180,9 @@ done:
 }
 
 void xx_nastran_bulk_init(xx_nastran_bulk *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_NASTRAN_BULK, "bdf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_NASTRAN_BULK, "bdf")
 xx_nastran_bulk *xx_nastran_bulk_create(xx_io_device *d, int64_t at)
-{
-    xx_nastran_bulk *r = (xx_nastran_bulk *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nastran_bulk_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nastran_bulk, r, xx_nastran_bulk_init, d, at)
 void xx_nastran_bulk_destroy(xx_nastran_bulk *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

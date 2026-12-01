@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Original bounded parser of the published Xen/DiscUtils XVA layout.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/xva/xx_xva.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/memory/xx_memory.h"
@@ -905,11 +906,7 @@ void xx_xva_init(xx_xva *v, xx_io_device *d, int64_t base)
     v->format.destroy = xv_destroy_format;
 }
 xx_xva *xx_xva_create(xx_io_device *d, int64_t base)
-{
-    xx_xva *v = (xx_xva *)xx_mem_alloc(sizeof(*v));
-    if (v) xx_xva_init(v, d, base);
-    return v;
-}
+XX_ARCHIVE_CREATE_BODY(xx_xva, v, xx_xva_init, d, base)
 void xx_xva_destroy(xx_xva *v)
 {
     if (!v) {

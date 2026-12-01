@@ -3,6 +3,7 @@
  * Reference: https://www.ietf.org/archive/id/draft-ietf-opsawg-pcap-05.html
  * PCAP 2.4 packet bytes; both endians and micro/nanosecond timestamps.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/pcap/xx_pcap.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -41,18 +42,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_pcap_init(xx_pcap *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_PCAP, "pcap");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_PCAP, "pcap")
 xx_pcap *xx_pcap_create(xx_io_device *d, int64_t b)
-{
-    xx_pcap *r = (xx_pcap *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_pcap_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pcap, r, xx_pcap_init, d, b)
 void xx_pcap_destroy(xx_pcap *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

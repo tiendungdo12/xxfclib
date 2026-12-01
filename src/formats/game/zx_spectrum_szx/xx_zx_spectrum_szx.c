@@ -6,6 +6,7 @@
  * SZX v1.0-v1.5 for 16K/48K/128K; requires Z80R, SPCR and complete stored 16KiB RAM pages, bounded JOY/KEYB/ZXPR/AY/CRTR state records. Compressed RAM and unsupported
  * device extensions rejected.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/zx_spectrum_szx/xx_zx_spectrum_szx.h"
 #include "../../common/xx_retro_disk_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -77,18 +78,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_zx_spectrum_szx_init(xx_zx_spectrum_szx *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ZX_SPECTRUM_SZX, "szx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ZX_SPECTRUM_SZX, "szx")
 xx_zx_spectrum_szx *xx_zx_spectrum_szx_create(xx_io_device *d, int64_t b)
-{
-    xx_zx_spectrum_szx *r = (xx_zx_spectrum_szx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_zx_spectrum_szx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_zx_spectrum_szx, r, xx_zx_spectrum_szx_init, d, b)
 void xx_zx_spectrum_szx_destroy(xx_zx_spectrum_szx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

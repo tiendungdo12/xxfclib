@@ -5,6 +5,7 @@
  * TOCs remain unsupported. TEST decodes in bounded memory and checks zlib
  * trailers; manifest paths are checked against the TOC's MD5 path digests.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/sony_psarc/xx_sony_psarc.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -225,18 +226,9 @@ done:
 }
 
 void xx_sony_psarc_init(xx_sony_psarc *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SONY_PSARC, "psarc");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SONY_PSARC, "psarc")
 xx_sony_psarc *xx_sony_psarc_create(xx_io_device *d, int64_t b)
-{
-    xx_sony_psarc *r = (xx_sony_psarc *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sony_psarc_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sony_psarc, r, xx_sony_psarc_init, d, b)
 void xx_sony_psarc_destroy(xx_sony_psarc *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

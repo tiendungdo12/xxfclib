@@ -5,6 +5,7 @@
  * metrics and exact hexadecimal bitmap rows. Original glyph programs and global metadata remain encoded; other BDF2.2 metrics/secondary encodings, vertical metrics and
  * rendering are unsupported. Limit64MiB,4096 components. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/font/font_bdf/xx_font_bdf.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -140,18 +141,9 @@ done:
 }
 
 void xx_font_bdf_init(xx_font_bdf *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_FONT_BDF, "bdf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_FONT_BDF, "bdf")
 xx_font_bdf *xx_font_bdf_create(xx_io_device *d, int64_t at)
-{
-    xx_font_bdf *r = (xx_font_bdf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_font_bdf_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_font_bdf, r, xx_font_bdf_init, d, at)
 void xx_font_bdf_destroy(xx_font_bdf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

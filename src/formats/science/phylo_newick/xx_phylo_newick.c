@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/biopython/biopython/blob/master/Bio/Phylo/NewickIO.py */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/phylo_newick/xx_phylo_newick.h"
 #include "../../common/xx_phylogenetic_text.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -29,18 +30,9 @@ done:
 }
 
 void xx_phylo_newick_init(xx_phylo_newick *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_PHYLO_NEWICK, "phylo_newick");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_PHYLO_NEWICK, "phylo_newick")
 xx_phylo_newick *xx_phylo_newick_create(xx_io_device *d, int64_t b)
-{
-    xx_phylo_newick *r = (xx_phylo_newick *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_phylo_newick_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_phylo_newick, r, xx_phylo_newick_init, d, b)
 void xx_phylo_newick_destroy(xx_phylo_newick *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

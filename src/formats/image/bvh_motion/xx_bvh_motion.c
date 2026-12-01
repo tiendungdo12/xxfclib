@@ -5,6 +5,7 @@
  * Biovision BVH: complete single-root hierarchy with bounded joints/end sites, unique channels, finite offsets and exact counted finite motion frames. Original hierarchy
  * and motion table exported; multiple roots and nonstandard channels declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/bvh_motion/xx_bvh_motion.h"
 #include "../../common/xx_component_lexer.h"
 
@@ -89,18 +90,9 @@ static bool mesh_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b, u
 }
 
 void xx_bvh_motion_init(xx_bvh_motion *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_BVH_MOTION, "bvh");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_BVH_MOTION, "bvh")
 xx_bvh_motion *xx_bvh_motion_create(xx_io_device *d, int64_t at)
-{
-    xx_bvh_motion *r = (xx_bvh_motion *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_bvh_motion_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_bvh_motion, r, xx_bvh_motion_init, d, at)
 void xx_bvh_motion_destroy(xx_bvh_motion *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

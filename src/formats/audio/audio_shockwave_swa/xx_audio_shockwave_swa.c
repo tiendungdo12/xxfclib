@@ -5,6 +5,7 @@
  * https://github.com/thorsted/PRONOM_Research/tree/main/Submissions/Shockwave%20Audio/Samples
  * https://preservation.tylerthorsted.com/2023/08/04/shockwave-audio/
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/audio_shockwave_swa/xx_audio_shockwave_swa.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -61,18 +62,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_audio_shockwave_swa_init(xx_audio_shockwave_swa *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AUDIO_SHOCKWAVE_SWA, "swa");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AUDIO_SHOCKWAVE_SWA, "swa")
 xx_audio_shockwave_swa *xx_audio_shockwave_swa_create(xx_io_device *d, int64_t b)
-{
-    xx_audio_shockwave_swa *r = (xx_audio_shockwave_swa *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_audio_shockwave_swa_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_audio_shockwave_swa, r, xx_audio_shockwave_swa_init, d, b)
 void xx_audio_shockwave_swa_destroy(xx_audio_shockwave_swa *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

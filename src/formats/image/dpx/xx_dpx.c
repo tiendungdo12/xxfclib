@@ -3,6 +3,7 @@
  * Independently implemented from: https://pub.smpte.org/latest/st268-1/st0268-1-2014_stable2015.pdf,
  * https://raw.githubusercontent.com/ImageMagick/ImageMagick/main/coders/dpx.c Stored encoded component extraction; no image rendering or execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/dpx/xx_dpx.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -66,18 +67,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_dpx_init(xx_dpx *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_DPX, "dpx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_DPX, "dpx")
 xx_dpx *xx_dpx_create(xx_io_device *d, int64_t b)
-{
-    xx_dpx *r = (xx_dpx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_dpx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dpx, r, xx_dpx_init, d, b)
 void xx_dpx_destroy(xx_dpx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

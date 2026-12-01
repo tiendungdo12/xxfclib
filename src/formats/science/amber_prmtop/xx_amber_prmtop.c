@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/ParmEd/ParmEd/blob/master/parmed/amber/_amberparm.py */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/amber_prmtop/xx_amber_prmtop.h"
 #include "../../common/xx_molecular_text.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -109,18 +110,9 @@ done:
 }
 
 void xx_amber_prmtop_init(xx_amber_prmtop *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AMBER_PRMTOP, "amber_prmtop");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AMBER_PRMTOP, "amber_prmtop")
 xx_amber_prmtop *xx_amber_prmtop_create(xx_io_device *d, int64_t b)
-{
-    xx_amber_prmtop *r = (xx_amber_prmtop *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_amber_prmtop_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_amber_prmtop, r, xx_amber_prmtop_init, d, b)
 void xx_amber_prmtop_destroy(xx_amber_prmtop *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

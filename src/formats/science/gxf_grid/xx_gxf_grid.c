@@ -6,6 +6,7 @@
  * sections and optional EOF. Original header and sample rows exported. Compressed GTYPE, transforms/projection and unknown header extensions declined. Bounded32MiB
  * input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/gxf_grid/xx_gxf_grid.h"
 #include "../../common/xx_component_text.h"
 
@@ -91,18 +92,9 @@ static bool palette_cad_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_gxf_grid_init(xx_gxf_grid *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_GXF_GRID, "gxf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_GXF_GRID, "gxf")
 xx_gxf_grid *xx_gxf_grid_create(xx_io_device *d, int64_t at)
-{
-    xx_gxf_grid *r = (xx_gxf_grid *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gxf_grid_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gxf_grid, r, xx_gxf_grid_init, d, at)
 void xx_gxf_grid_destroy(xx_gxf_grid *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

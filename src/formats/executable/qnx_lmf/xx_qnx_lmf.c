@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/qnx_lmf/xx_qnx_lmf.h"
 
 #include "xxfclib/data/xx_data.h"
@@ -132,11 +133,7 @@ void xx_qnx_lmf_init(xx_qnx_lmf *reader, xx_io_device *device, int64_t base_addr
 }
 
 xx_qnx_lmf *xx_qnx_lmf_create(xx_io_device *device, int64_t base_address)
-{
-    xx_qnx_lmf *reader = (xx_qnx_lmf *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_qnx_lmf_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_qnx_lmf, reader, xx_qnx_lmf_init, device, base_address)
 
 void xx_qnx_lmf_destroy(xx_qnx_lmf *reader)
 {

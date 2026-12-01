@@ -2,6 +2,8 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/filesystem/jffs2/xx_jffs2.h"
@@ -70,6 +72,8 @@
 /* ------------------------------------------------------------ records --- */
 
 /** One validated DIRENT node. The name is owned. */
+#include "../../xx_filesystem_safe_name.h"
+#include "../../xx_format_arithmetic.h"
 typedef struct xx_jffs2_dirent_s {
     uint32_t pino;
     uint32_t ino; /**< Zero records an unlink of this name. */
@@ -165,11 +169,7 @@ static bool xx_jffs2_range_within(int64_t total_size, int64_t offset, int64_t si
 
 static bool xx_jffs2_add(int64_t left, uint64_t right, int64_t *result)
 {
-    if (!result || left < 0 || right > (uint64_t)(INT64_MAX - left)) {
-        return false;
-    }
-    *result = left + (int64_t)right;
-    return true;
+    return xx_format_add_nonnegative(left, right, result);
 }
 
 /* Round up to the next 4-byte boundary, refusing to overflow. */
@@ -682,25 +682,7 @@ static bool xx_jffs2_plausible_name(const char *name, size_t length)
  * Windows punctuation is rejected even though JFFS2 may legally carry it. */
 static bool xx_jffs2_safe_name(const char *name)
 {
-    const char *component;
-    const char *cursor;
-    if (!name || !name[0] || name[0] == '/' || name[0] == '\\') return false;
-    component = name;
-    for (cursor = name;; ++cursor) {
-        unsigned char ch = (unsigned char)*cursor;
-        if (ch == ':' || ch == '<' || ch == '>' || ch == '"' || ch == '|' || ch == '?' || ch == '*' || (ch != 0U && ch < 32U)) {
-            return false;
-        }
-        if (ch == '/' || ch == '\\' || ch == 0U) {
-            size_t length = (size_t)(cursor - component);
-            if (length == 0U || (length == 1U && component[0] == '.') || (length == 2U && component[0] == '.' && component[1] == '.') || component[length - 1U] == ' ' ||
-                component[length - 1U] == '.') {
-                return false;
-            }
-            if (ch == 0U) return true;
-            component = cursor + 1;
-        }
-    }
+    return xx_filesystem_safe_component_path(name);
 }
 
 static char *xx_jffs2_join_name(const char *prefix, const char *name)
@@ -1204,36 +1186,11 @@ static void xx_jffs2_archive_stream_free(void *pointer)
 /* ---------------------------------------------------------- lifetime --- */
 
 void xx_jffs2_init(xx_jffs2 *jffs2, xx_io_device *dev, int64_t base_address)
-{
-    if (!jffs2) return;
-    xx_mem_zero(jffs2, sizeof(*jffs2));
-    xx_format_init(&jffs2->format, dev, base_address);
-    /* Overwritten by handle_base_info() once the image has been read. */
-    jffs2->format.endian = XX_ENDIAN_LITTLE;
-    jffs2->format.file_type = XX_JFFS2_FILE_TYPE;
-    jffs2->format.format_type = XX_TYPE_ARCHIVE;
-    jffs2->format.is_archive = true;
-    xx_format_set_mime_type(&jffs2->format, "application/x-jffs2");
-    xx_format_set_extension(&jffs2->format, "jffs2");
-    jffs2->format.check_is_valid = xx_jffs2_check_is_valid;
-    jffs2->format.handle_base_info = xx_jffs2_handle_base_info;
-    jffs2->format.get_format_size = xx_jffs2_get_format_size;
-    jffs2->format.get_number_of_archive_records = xx_jffs2_get_number_of_archive_records;
-    jffs2->format.create_archive_records_reading = xx_jffs2_create_archive_records_reading;
-    jffs2->format.get_current_archive_record = xx_jffs2_get_current_archive_record;
-    jffs2->format.unpack_current_archive_record = xx_jffs2_unpack_current_archive_record;
-    jffs2->format.archive_record_move_to_next = xx_jffs2_archive_record_move_to_next;
-    jffs2->format.free_archive_records_reading = xx_jffs2_free_archive_records_reading;
-    jffs2->format.destroy = xx_jffs2_vtable_destroy;
-    jffs2->archive_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(jffs2, dev, base_address, XX_ENDIAN_LITTLE, XX_JFFS2_FILE_TYPE,
+    "application/x-jffs2", "jffs2", xx_jffs2, jffs2->format.destroy = xx_jffs2_vtable_destroy; jffs2->archive_end = -1;)
 
 xx_jffs2 *xx_jffs2_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_jffs2 *jffs2 = (xx_jffs2 *)xx_mem_alloc(sizeof(*jffs2));
-    if (jffs2) xx_jffs2_init(jffs2, dev, base_address);
-    return jffs2;
-}
+XX_ARCHIVE_CREATE_BODY(xx_jffs2, jffs2, xx_jffs2_init, dev, base_address)
 
 void xx_jffs2_destroy(xx_jffs2 *jffs2)
 {
@@ -1315,18 +1272,12 @@ bool xx_jffs2_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_jffs2_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_jffs2_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return 0U;
-    }
-    return ((xx_jffs2 *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_jffs2 *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_jffs2_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

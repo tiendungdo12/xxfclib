@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/firmware/gns1/xx_gns1.h"
 
 #include "xxfclib/data/xx_data.h"
@@ -314,11 +315,7 @@ void xx_gns1_init(xx_gns1 *reader, xx_io_device *device, int64_t base_address)
 }
 
 xx_gns1 *xx_gns1_create(xx_io_device *device, int64_t base_address)
-{
-    xx_gns1 *reader = (xx_gns1 *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_gns1_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gns1, reader, xx_gns1_init, device, base_address)
 
 void xx_gns1_destroy(xx_gns1 *reader)
 {

@@ -27,6 +27,7 @@
  * (a pack carved out of the executable it was exported into).
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/game/godot_engine_pck/xx_godot_engine_pck.h"
@@ -798,11 +799,7 @@ void xx_godot_engine_pck_init(xx_godot_engine_pck *archive, xx_io_device *device
 }
 
 xx_godot_engine_pck *xx_godot_engine_pck_create(xx_io_device *device, int64_t base_address)
-{
-    xx_godot_engine_pck *archive = (xx_godot_engine_pck *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_godot_engine_pck_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_godot_engine_pck, archive, xx_godot_engine_pck_init, device, base_address)
 
 void xx_godot_engine_pck_destroy(xx_godot_engine_pck *archive)
 {

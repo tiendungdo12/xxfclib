@@ -5,6 +5,7 @@
  * Khoros VIFFv1 images: complete1024-byte typed descriptor, implicit finite geometry, counted8-bit/16-bit/32-bit/finite-float planes and bounded byte maps with exact
  * EOF. Original descriptor/maps/planes exported; explicit locations, encoding/unknown image extensions declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/khoros_viff/xx_khoros_viff.h"
 #include "../../common/xx_component_binary.h"
 
@@ -80,18 +81,9 @@ static bool image_document_parse(Abstractformat *f, pm_stream *s, const uint8_t 
 }
 
 void xx_khoros_viff_init(xx_khoros_viff *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_KHOROS_VIFF, "viff");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_KHOROS_VIFF, "viff")
 xx_khoros_viff *xx_khoros_viff_create(xx_io_device *d, int64_t at)
-{
-    xx_khoros_viff *r = (xx_khoros_viff *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_khoros_viff_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_khoros_viff, r, xx_khoros_viff_init, d, at)
 void xx_khoros_viff_destroy(xx_khoros_viff *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

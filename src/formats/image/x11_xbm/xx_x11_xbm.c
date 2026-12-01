@@ -5,6 +5,7 @@
  * X11 XBM: strict bounded ASCII width/height and optional paired hotspots, one unsigned char/char bitmap initializer with exact hex-byte count. Decoded LSB-first row
  * bytes plus original descriptor exported; no C execution. X10 short arrays and additional C declarations declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/x11_xbm/xx_x11_xbm.h"
 #include "../../common/xx_component_lexer.h"
 
@@ -118,18 +119,9 @@ fail:
 }
 
 void xx_x11_xbm_init(xx_x11_xbm *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_X11_XBM, "xbm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_X11_XBM, "xbm")
 xx_x11_xbm *xx_x11_xbm_create(xx_io_device *d, int64_t at)
-{
-    xx_x11_xbm *r = (xx_x11_xbm *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_x11_xbm_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_x11_xbm, r, xx_x11_xbm_init, d, at)
 void xx_x11_xbm_destroy(xx_x11_xbm *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

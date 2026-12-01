@@ -4,6 +4,7 @@
  * Exposes the control fields, complete instrument table and original track
  * program. Track opcodes are retained verbatim, not synthesized as audio.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/mdh/xx_mdh.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -51,11 +52,7 @@ void xx_mdh_init(xx_mdh *r, xx_io_device *d, int64_t b)
     }
 }
 xx_mdh *xx_mdh_create(xx_io_device *d, int64_t b)
-{
-    xx_mdh *r = (xx_mdh *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_mdh_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_mdh, r, xx_mdh_init, d, b)
 void xx_mdh_destroy(xx_mdh *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

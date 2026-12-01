@@ -3,6 +3,7 @@
  * Layout references: https://www.rfc-editor.org/rfc/rfc9559.html, https://www.rfc-editor.org/rfc/rfc8794.html
  * Independently implemented; extracts stored encoded components without media decoding.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/video/matroska/xx_matroska.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "../../xx_payload_members.h"
@@ -275,18 +276,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_matroska_init(xx_matroska *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_MATROSKA, "matroska");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_MATROSKA, "matroska")
 xx_matroska *xx_matroska_create(xx_io_device *d, int64_t b)
-{
-    xx_matroska *r = (xx_matroska *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_matroska_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_matroska, r, xx_matroska_init, d, b)
 void xx_matroska_destroy(xx_matroska *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

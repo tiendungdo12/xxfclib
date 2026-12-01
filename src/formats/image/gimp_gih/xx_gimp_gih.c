@@ -3,6 +3,7 @@
  * Independently implemented from: https://developer.gimp.org/core/standards/gih/, https://raw.githubusercontent.com/GNOME/gimp/master/libgimpbase/gimpparasiteio.c
  * Stored encoded components only; no rendering or external-resource access.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/gimp_gih/xx_gimp_gih.h"
 #include "../../common/xx_binary_cursor.h"
 
@@ -139,18 +140,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_gimp_gih_init(xx_gimp_gih *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GIMP_GIH, "gih");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GIMP_GIH, "gih")
 xx_gimp_gih *xx_gimp_gih_create(xx_io_device *d, int64_t b)
-{
-    xx_gimp_gih *r = (xx_gimp_gih *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gimp_gih_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gimp_gih, r, xx_gimp_gih_init, d, b)
 void xx_gimp_gih_destroy(xx_gimp_gih *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/flatgeobuf/flatgeobuf/tree/master/src/fbs */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/flatgeobuf/xx_flatgeobuf.h"
 #include "../../common/xx_container_codec_helpers.h"
 
@@ -286,18 +287,9 @@ done:
     return ok;
 }
 void xx_flatgeobuf_init(xx_flatgeobuf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_FLATGEOBUF, "fgb");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_FLATGEOBUF, "fgb")
 xx_flatgeobuf *xx_flatgeobuf_create(xx_io_device *d, int64_t b)
-{
-    xx_flatgeobuf *r = (xx_flatgeobuf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_flatgeobuf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_flatgeobuf, r, xx_flatgeobuf_init, d, b)
 void xx_flatgeobuf_destroy(xx_flatgeobuf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

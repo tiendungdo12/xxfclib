@@ -3,6 +3,7 @@
  * https://entropymine.wordpress.com/2022/01/16/notes-on-pklite-format-part-3/
  * https://entropymine.wordpress.com/2022/05/08/notes-on-pklite-format-part-5/
  * No loader execution, external decompressor, or imported GPL codec code. */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/pklite/xx_pklite.h"
 #include "xxfclib/algo/sha/xx_sha.h"
 #include "../../xx_payload_members.h"
@@ -427,15 +428,6 @@ void xx_pklite_destroy(xx_pklite *reader)
     if (reader) pk_destroy(&reader->format);
 }
 xx_pklite *xx_pklite_create(xx_io_device *device, int64_t base)
-{
-    xx_pklite *r = (xx_pklite *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_pklite_init(r, device, base);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pklite, r, xx_pklite_init, device, base)
 void xx_pklite_free(xx_pklite *reader)
-{
-    if (reader) {
-        xx_pklite_destroy(reader);
-        xx_mem_free(reader);
-    }
-}
+XX_ARCHIVE_FREE_BODY(reader, xx_pklite_destroy)

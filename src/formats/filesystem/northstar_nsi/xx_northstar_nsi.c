@@ -3,6 +3,7 @@
  * Native North Star NSI sector-image reader. Greaseweazle is used only as
  * an independent fixture producer; no code is imported from it.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/northstar_nsi/xx_northstar_nsi.h"
 #include "../../xx_payload_members.h"
 
@@ -67,11 +68,7 @@ void xx_northstar_nsi_init(xx_northstar_nsi *reader, xx_io_device *device, int64
 }
 
 xx_northstar_nsi *xx_northstar_nsi_create(xx_io_device *device, int64_t base_address)
-{
-    xx_northstar_nsi *reader = (xx_northstar_nsi *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_northstar_nsi_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_northstar_nsi, reader, xx_northstar_nsi_init, device, base_address)
 
 void xx_northstar_nsi_destroy(xx_northstar_nsi *reader)
 {

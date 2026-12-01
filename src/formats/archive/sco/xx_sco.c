@@ -26,6 +26,8 @@
  * anything the file says about itself.
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/sco/xx_sco.h"
 #include "../../common/xx_format_options.h"
@@ -55,6 +57,7 @@
 #define XX_SCO_MIN_SIZE 8
 /* A runaway guard, not a format limit: nothing in the file bounds the
  * plaintext, so the decoder needs a ceiling of its own. */
+#include "../../xx_format_small_templates.h"
 #define XX_SCO_MAX_OUTPUT ((size_t)256 * 1024 * 1024)
 #define XX_SCO_INITIAL_OUTPUT ((size_t)64 * 1024)
 
@@ -598,11 +601,7 @@ void xx_sco_init(xx_sco *archive, xx_io_device *device, int64_t base_address)
 }
 
 xx_sco *xx_sco_create(xx_io_device *device, int64_t base_address)
-{
-    xx_sco *archive = (xx_sco *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_sco_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sco, archive, xx_sco_init, device, base_address)
 
 void xx_sco_destroy(xx_sco *archive)
 {
@@ -620,11 +619,7 @@ static void xx_sco_vtable_destroy(Abstractformat *self)
 }
 
 void xx_sco_free(xx_sco *archive)
-{
-    if (!archive) return;
-    xx_sco_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_sco_destroy)
 
 bool xx_sco_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
@@ -673,10 +668,7 @@ bool xx_sco_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_sco_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_sco_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
@@ -713,13 +705,7 @@ const xx_archive_record *xx_sco_get_current_archive_record(Abstractformat *self,
 
 bool xx_sco_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) {
-        return false;
-    }
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 
 bool xx_sco_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)

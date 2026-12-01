@@ -4,6 +4,7 @@
  * PKM1 ETC1 and PKM2 ETC2/EAC formats0,1,3-11, canonical four-pixel rounded geometry and exact encoded block counts. Deprecated type2, mipmaps and texture decoding are
  * unsupported. Limit64MiB,4096 components. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/pkm_texture/xx_pkm_texture.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -28,18 +29,9 @@ static bool texture_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_pkm_texture_init(xx_pkm_texture *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_PKM_TEXTURE, "pkm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_PKM_TEXTURE, "pkm")
 xx_pkm_texture *xx_pkm_texture_create(xx_io_device *d, int64_t at)
-{
-    xx_pkm_texture *r = (xx_pkm_texture *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_pkm_texture_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pkm_texture, r, xx_pkm_texture_init, d, at)
 void xx_pkm_texture_destroy(xx_pkm_texture *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

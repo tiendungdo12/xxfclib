@@ -3,6 +3,7 @@
  * Reference: https://www.sqlite.org/fileformat.html
  * Validated database header and page framing; export raw pages, no SQL.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/database/sqlite3/xx_sqlite3.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -52,18 +53,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_sqlite3_init(xx_sqlite3 *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SQLITE3, "sqlite");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SQLITE3, "sqlite")
 xx_sqlite3 *xx_sqlite3_create(xx_io_device *d, int64_t b)
-{
-    xx_sqlite3 *r = (xx_sqlite3 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sqlite3_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sqlite3, r, xx_sqlite3_init, d, b)
 void xx_sqlite3_destroy(xx_sqlite3 *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

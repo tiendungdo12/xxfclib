@@ -7,6 +7,7 @@
  * are checked. Original typed mesh/data sections exported; structured/general-polyhedron/unknown extensions declined. Bounded32MiB input,4096 components and bounded
  * work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/gmv_mesh/xx_gmv_mesh.h"
 #include "../../common/xx_component_lexer.h"
 
@@ -245,18 +246,9 @@ static bool mesh_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b, u
 }
 
 void xx_gmv_mesh_init(xx_gmv_mesh *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_GMV_MESH, "gmv");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_GMV_MESH, "gmv")
 xx_gmv_mesh *xx_gmv_mesh_create(xx_io_device *d, int64_t at)
-{
-    xx_gmv_mesh *r = (xx_gmv_mesh *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gmv_mesh_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gmv_mesh, r, xx_gmv_mesh_init, d, at)
 void xx_gmv_mesh_destroy(xx_gmv_mesh *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

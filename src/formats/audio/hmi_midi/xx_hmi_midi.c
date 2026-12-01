@@ -3,6 +3,7 @@
  * Layout reference: https://github.com/Mindwerks/wildmidi/blob/master/src/f_hmi.c
  * Exports original HMI song header and track regions, not converted MIDI.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/hmi_midi/xx_hmi_midi.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -41,18 +42,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_hmi_midi_init(xx_hmi_midi *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_HMI_MIDI, "hmi");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_HMI_MIDI, "hmi")
 xx_hmi_midi *xx_hmi_midi_create(xx_io_device *d, int64_t b)
-{
-    xx_hmi_midi *r = (xx_hmi_midi *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_hmi_midi_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_hmi_midi, r, xx_hmi_midi_init, d, b)
 void xx_hmi_midi_destroy(xx_hmi_midi *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

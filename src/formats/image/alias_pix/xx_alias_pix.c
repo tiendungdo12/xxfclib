@@ -4,6 +4,7 @@
  * Alias/Wavefront PIX8/24-bit positive geometry and complete per-row RLE packets with exact physical EOF. Original encoded scanlines exported; no pixel/color conversion.
  * Signatureless offset-zero detection only. Limits64MiB input,4096 components; encoded assets are never executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/alias_pix/xx_alias_pix.h"
 #include "../../common/xx_component_binary.h"
 
@@ -42,18 +43,9 @@ static bool model_image_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_alias_pix_init(xx_alias_pix *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_ALIAS_PIX, "pix");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_ALIAS_PIX, "pix")
 xx_alias_pix *xx_alias_pix_create(xx_io_device *d, int64_t at)
-{
-    xx_alias_pix *r = (xx_alias_pix *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_alias_pix_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_alias_pix, r, xx_alias_pix_init, d, at)
 void xx_alias_pix_destroy(xx_alias_pix *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

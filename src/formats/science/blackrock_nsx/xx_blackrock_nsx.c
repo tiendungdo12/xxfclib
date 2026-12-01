@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/BlackrockNeurotech/NPMK/blob/master/NPMK/openNSx.m */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/blackrock_nsx/xx_blackrock_nsx.h"
 #include "../../common/xx_memory_blob.h"
 
@@ -51,18 +52,9 @@ done:
 }
 
 void xx_blackrock_nsx_init(xx_blackrock_nsx *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_BLACKROCK_NSX, "blackrock_nsx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_BLACKROCK_NSX, "blackrock_nsx")
 xx_blackrock_nsx *xx_blackrock_nsx_create(xx_io_device *d, int64_t b)
-{
-    xx_blackrock_nsx *r = (xx_blackrock_nsx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_blackrock_nsx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_blackrock_nsx, r, xx_blackrock_nsx_init, d, b)
 void xx_blackrock_nsx_destroy(xx_blackrock_nsx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

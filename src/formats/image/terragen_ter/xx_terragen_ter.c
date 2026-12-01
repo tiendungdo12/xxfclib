@@ -4,6 +4,7 @@
  * Terragen classic TER: unique SIZE/XPTS/YPTS geometry, positive finite SCAL/CRAD and fixed CRVM chunks, complete ALTW signed16 heightfield and terminal EOF. Unknown
  * chunks and terrain rendering unsupported. Original heightfield and descriptors exported. Limits64MiB input,4096 components; encoded assets are never executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/terragen_ter/xx_terragen_ter.h"
 #include "../../common/xx_component_binary.h"
 
@@ -97,18 +98,9 @@ static bool model_image_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_terragen_ter_init(xx_terragen_ter *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_TERRAGEN_TER, "ter");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_TERRAGEN_TER, "ter")
 xx_terragen_ter *xx_terragen_ter_create(xx_io_device *d, int64_t at)
-{
-    xx_terragen_ter *r = (xx_terragen_ter *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_terragen_ter_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_terragen_ter, r, xx_terragen_ter_init, d, at)
 void xx_terragen_ter_destroy(xx_terragen_ter *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

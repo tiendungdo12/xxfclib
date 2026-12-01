@@ -4,6 +4,7 @@
  * OpenCTM version5 RAW meshes with bounded nondegenerate triangle index triplets, finite vertex/normal/UV/attribute arrays, length-framed map names and exact complete
  * section ordering. MG1/MG2 and geometry rendering are unsupported. Limit64MiB,4096 components. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/openctm_mesh/xx_openctm_mesh.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -66,18 +67,9 @@ static bool texture_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_openctm_mesh_init(xx_openctm_mesh *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_OPENCTM_MESH, "ctm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_OPENCTM_MESH, "ctm")
 xx_openctm_mesh *xx_openctm_mesh_create(xx_io_device *d, int64_t at)
-{
-    xx_openctm_mesh *r = (xx_openctm_mesh *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_openctm_mesh_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_openctm_mesh, r, xx_openctm_mesh_init, d, at)
 void xx_openctm_mesh_destroy(xx_openctm_mesh *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

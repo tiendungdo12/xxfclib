@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/sfx/xszddsfx.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/sfx_szdd/xx_sfx_szdd.h"
 #include "../../common/xx_executable_carrier.h"
 #include "../../common/xx_pe_embedded.h"
@@ -83,29 +84,15 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return !s->count && !carrier_stop(pd) && ep_resources(f, s, EP_SZDD, EP_SZDD, pd);
 }
 void xx_sfx_szdd_init(xx_sfx_szdd *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SFX_SZDD, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SFX_SZDD, "exe")
 xx_sfx_szdd *xx_sfx_szdd_create(xx_io_device *d, int64_t b)
-{
-    xx_sfx_szdd *r = (xx_sfx_szdd *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sfx_szdd_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_szdd, r, xx_sfx_szdd_init, d, b)
 void xx_sfx_szdd_destroy(xx_sfx_szdd *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_sfx_szdd_free(xx_sfx_szdd *r)
-{
-    if (r) {
-        xx_sfx_szdd_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_sfx_szdd_destroy)
 bool xx_sfx_szdd_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

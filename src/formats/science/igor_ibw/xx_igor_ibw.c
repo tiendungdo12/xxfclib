@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/AFM-analysis/igor2/blob/master/igor2/binarywave.py */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/igor_ibw/xx_igor_ibw.h"
 #include "../../common/xx_memory_blob.h"
 
@@ -60,18 +61,9 @@ done:
 }
 
 void xx_igor_ibw_init(xx_igor_ibw *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_IGOR_IBW, "igor_ibw");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_IGOR_IBW, "igor_ibw")
 xx_igor_ibw *xx_igor_ibw_create(xx_io_device *d, int64_t b)
-{
-    xx_igor_ibw *r = (xx_igor_ibw *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_igor_ibw_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_igor_ibw, r, xx_igor_ibw_init, d, b)
 void xx_igor_ibw_destroy(xx_igor_ibw *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://grischa-hahn.hier-im-netz.de/astro/ser/SER%20Doc%20V2.pdf */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/astronomy_ser/xx_astronomy_ser.h"
 #include "../../common/xx_binary_records.h"
 
@@ -34,18 +35,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_astronomy_ser_init(xx_astronomy_ser *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ASTRONOMY_SER, "astronomy_ser");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ASTRONOMY_SER, "astronomy_ser")
 xx_astronomy_ser *xx_astronomy_ser_create(xx_io_device *d, int64_t b)
-{
-    xx_astronomy_ser *r = (xx_astronomy_ser *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_astronomy_ser_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_astronomy_ser, r, xx_astronomy_ser_init, d, b)
 void xx_astronomy_ser_destroy(xx_astronomy_ser *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

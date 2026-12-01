@@ -3,6 +3,7 @@
  * Native GameCube RVZ v1 reader. The on-disk validation and junk-sector
  * reconstruction follow the local XArchive XRVZArchive reader.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/rvz/xx_rvz.h"
 #include "xxfclib/algo/sha/xx_sha.h"
 #include "xxfclib/algo/store/xx_store.h"
@@ -618,11 +619,7 @@ void xx_rvz_init(xx_rvz *reader, xx_io_device *device, int64_t base_address)
     format->destroy = (void (*)(Abstractformat *))xx_rvz_destroy;
 }
 xx_rvz *xx_rvz_create(xx_io_device *device, int64_t base_address)
-{
-    xx_rvz *reader = (xx_rvz *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_rvz_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_rvz, reader, xx_rvz_init, device, base_address)
 void xx_rvz_free(xx_rvz *reader)
 {
     if (reader) {

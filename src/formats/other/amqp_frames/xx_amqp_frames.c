@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/rabbitmq/amqp-0.9.1-spec/blob/main/xml/amqp0-9-1.xml */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/amqp_frames/xx_amqp_frames.h"
 #include "../../common/xx_container_wire_helpers.h"
 
@@ -151,18 +152,9 @@ done:
 }
 
 void xx_amqp_frames_init(xx_amqp_frames *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AMQP_FRAMES, "amqp");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AMQP_FRAMES, "amqp")
 xx_amqp_frames *xx_amqp_frames_create(xx_io_device *d, int64_t b)
-{
-    xx_amqp_frames *r = (xx_amqp_frames *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_amqp_frames_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_amqp_frames, r, xx_amqp_frames_init, d, b)
 void xx_amqp_frames_destroy(xx_amqp_frames *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

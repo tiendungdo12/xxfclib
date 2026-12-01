@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://scapy.readthedocs.io/en/stable/api/scapy.contrib.lldp.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/lldp_message/xx_lldp_message.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_network_fields.h"
@@ -69,18 +70,9 @@ done:
 }
 
 void xx_lldp_message_init(xx_lldp_message *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_LLDP_MESSAGE, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_LLDP_MESSAGE, "bin")
 xx_lldp_message *xx_lldp_message_create(xx_io_device *d, int64_t b)
-{
-    xx_lldp_message *r = (xx_lldp_message *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_lldp_message_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_lldp_message, r, xx_lldp_message_init, d, b)
 void xx_lldp_message_destroy(xx_lldp_message *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

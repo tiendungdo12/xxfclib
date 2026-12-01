@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://biopython.org/docs/latest/api/Bio.SeqIO.InsdcIO.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/genomics_genbank/xx_genomics_genbank.h"
 #include "../../common/xx_sequence_alignment.h"
 static bool genbank_header(memory_blob *b, scientific_text_token line, bool *features, bool *accession)
@@ -105,18 +106,9 @@ done:
 }
 
 void xx_genomics_genbank_init(xx_genomics_genbank *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GENOMICS_GENBANK, "genomics_genbank");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GENOMICS_GENBANK, "genomics_genbank")
 xx_genomics_genbank *xx_genomics_genbank_create(xx_io_device *d, int64_t b)
-{
-    xx_genomics_genbank *r = (xx_genomics_genbank *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_genomics_genbank_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_genomics_genbank, r, xx_genomics_genbank_init, d, b)
 void xx_genomics_genbank_destroy(xx_genomics_genbank *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

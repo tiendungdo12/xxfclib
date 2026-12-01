@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://www.rfc-editor.org/rfc/rfc7515.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/jose_jws/xx_jose_jws.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_network_packet.h"
@@ -88,18 +89,9 @@ done:
 }
 
 void xx_jose_jws_init(xx_jose_jws *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_JOSE_JWS, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_JOSE_JWS, "bin")
 xx_jose_jws *xx_jose_jws_create(xx_io_device *d, int64_t b)
-{
-    xx_jose_jws *r = (xx_jose_jws *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_jose_jws_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_jose_jws, r, xx_jose_jws_init, d, b)
 void xx_jose_jws_destroy(xx_jose_jws *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

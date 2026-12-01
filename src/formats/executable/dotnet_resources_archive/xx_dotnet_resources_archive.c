@@ -12,6 +12,7 @@
  * set (CE CA EF BE), so plain WPF applications stay plain. The library's
  * .NET inspection provides the table layout; nothing is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/dotnet_resources_archive/xx_dotnet_resources_archive.h"
 #include "../../common/xx_executable_carrier.h"
 #include "xxfclib/formats/executable/dotnet/xx_dotnet_inspect.h"
@@ -116,18 +117,9 @@ done:
 }
 
 void xx_dotnet_resources_archive_init(xx_dotnet_resources_archive *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_DOTNET_RESOURCES_ARCHIVE, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_DOTNET_RESOURCES_ARCHIVE, "exe")
 xx_dotnet_resources_archive *xx_dotnet_resources_archive_create(xx_io_device *d, int64_t b)
-{
-    xx_dotnet_resources_archive *r = (xx_dotnet_resources_archive *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_dotnet_resources_archive_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dotnet_resources_archive, r, xx_dotnet_resources_archive_init, d, b)
 void xx_dotnet_resources_archive_destroy(xx_dotnet_resources_archive *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

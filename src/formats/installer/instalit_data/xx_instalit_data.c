@@ -3,6 +3,7 @@
  * Volumes with a trailer and a "[PVM]" directory are read through the directory
  * (detected automatically); footerless media fall back to the explicitly
  * selected DCL stream walk below: a raw DCL prefix does not identify its producer. */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/instalit_data/xx_instalit_data.h"
 #include "xxfclib/data/xx_data.h"
 #include "xxfclib/formats/archive/dclraw/xx_dclraw.h"
@@ -461,11 +462,7 @@ void xx_instalit_data_init(xx_instalit_data *r, xx_io_device *d, int64_t base)
     }
 }
 xx_instalit_data *xx_instalit_data_create(xx_io_device *d, int64_t base)
-{
-    xx_instalit_data *r = (xx_instalit_data *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_instalit_data_init(r, d, base);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_instalit_data, r, xx_instalit_data_init, d, base)
 void xx_instalit_data_destroy(xx_instalit_data *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

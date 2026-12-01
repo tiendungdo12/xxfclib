@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://samtools.github.io/hts-specs/SAMv1.pdf */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/genomics_sam/xx_genomics_sam.h"
 #include "../../common/xx_scientific_text.h"
 typedef struct sam_ref {
@@ -216,18 +217,9 @@ done:
 }
 
 void xx_genomics_sam_init(xx_genomics_sam *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GENOMICS_SAM, "genomics_sam");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GENOMICS_SAM, "genomics_sam")
 xx_genomics_sam *xx_genomics_sam_create(xx_io_device *d, int64_t b)
-{
-    xx_genomics_sam *r = (xx_genomics_sam *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_genomics_sam_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_genomics_sam, r, xx_genomics_sam_init, d, b)
 void xx_genomics_sam_destroy(xx_genomics_sam *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

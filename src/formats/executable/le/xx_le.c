@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xx_le_private.h"
 #include "xxfclib/formats/executable/le/xx_le.h"
@@ -520,11 +521,7 @@ void xx_le_init(xx_le *le, xx_io_device *device, int64_t base_address)
 }
 
 xx_le *xx_le_create(xx_io_device *device, int64_t base_address)
-{
-    xx_le *le = (xx_le *)xx_mem_alloc(sizeof(*le));
-    if (le) xx_le_init(le, device, base_address);
-    return le;
-}
+XX_ARCHIVE_CREATE_BODY(xx_le, le, xx_le_init, device, base_address)
 
 void xx_le_destroy(xx_le *le)
 {

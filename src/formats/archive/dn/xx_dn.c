@@ -6,6 +6,7 @@
  * This bounded C decoder follows the local MIT XArchive xdndecoder.cpp
  * implementation; standard raw DEFLATE rejects the selected corpus.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/dn/xx_dn.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -402,21 +403,13 @@ void xx_dn_init(xx_dn *archive, xx_io_device *device, int64_t base_address)
     archive->format.archive_record_move_to_next = dn_next;
 }
 xx_dn *xx_dn_create(xx_io_device *device, int64_t base_address)
-{
-    xx_dn *archive = (xx_dn *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_dn_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dn, archive, xx_dn_init, device, base_address)
 void xx_dn_destroy(xx_dn *archive)
 {
     if (archive) xx_format_cleanup_extra_parameters(&archive->format);
 }
 void xx_dn_free(xx_dn *archive)
-{
-    if (!archive) return;
-    xx_dn_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_dn_destroy)
 bool xx_dn_check_is_valid(Abstractformat *format, xx_pd_struct *pd)
 {
     return pm_valid(format, pd);

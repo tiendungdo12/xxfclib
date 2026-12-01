@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Top-level definite-length TLV support adapted from Formats XDER.
  * Selected explicitly: its broad grammar is unsuitable for automatic detection. */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/der/xx_der.h"
 #include "../../xx_payload_members.h"
 
@@ -43,11 +44,7 @@ void xx_der_init(xx_der *r, xx_io_device *d, int64_t base)
     xx_format_set_mime_type(&r->format, "application/octet-stream");
 }
 xx_der *xx_der_create(xx_io_device *d, int64_t base)
-{
-    xx_der *r = (xx_der *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_der_init(r, d, base);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_der, r, xx_der_init, d, base)
 void xx_der_destroy(xx_der *r)
 {
     if (r) {

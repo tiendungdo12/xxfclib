@@ -5,6 +5,7 @@
  * block map, unique physical clusters and Wii header copy. Exports stored disc-cluster components; sparse-disc reconstruction, split .wbf files, game filesystem and
  * decryption unsupported.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/nintendo_wbfs/xx_nintendo_wbfs.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -28,11 +29,7 @@ static bool stop(xx_pd_struct *pd)
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i)
-        if (overlap(at, n, (uint64_t)(s->items[i].offset - f->base_address), (uint64_t)s->items[i].size)) return false;
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    return pm_add_disjoint(f, s, name, at, n, total, 4096);
 }
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 {
@@ -80,18 +77,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_nintendo_wbfs_init(xx_nintendo_wbfs *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_NINTENDO_WBFS, "wbfs");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_NINTENDO_WBFS, "wbfs")
 xx_nintendo_wbfs *xx_nintendo_wbfs_create(xx_io_device *d, int64_t b)
-{
-    xx_nintendo_wbfs *r = (xx_nintendo_wbfs *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nintendo_wbfs_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nintendo_wbfs, r, xx_nintendo_wbfs_init, d, b)
 void xx_nintendo_wbfs_destroy(xx_nintendo_wbfs *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

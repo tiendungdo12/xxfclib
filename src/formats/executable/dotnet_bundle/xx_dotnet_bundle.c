@@ -14,6 +14,7 @@
  * compressed size means the entry is a raw Deflate stream of that many bytes.
  * Entries are listed as members (one output leaf each); nothing runs.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/dotnet_bundle/xx_dotnet_bundle.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/algo/deflate/xx_deflate.h"
@@ -140,18 +141,9 @@ done:
 }
 
 void xx_dotnet_bundle_init(xx_dotnet_bundle *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_DOTNET_BUNDLE, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_DOTNET_BUNDLE, "exe")
 xx_dotnet_bundle *xx_dotnet_bundle_create(xx_io_device *d, int64_t b)
-{
-    xx_dotnet_bundle *r = (xx_dotnet_bundle *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_dotnet_bundle_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dotnet_bundle, r, xx_dotnet_bundle_init, d, b)
 void xx_dotnet_bundle_destroy(xx_dotnet_bundle *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

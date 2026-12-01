@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://www.rfc-editor.org/rfc/rfc2784.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/gre_packet/xx_gre_packet.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_network_fields.h"
@@ -29,18 +30,9 @@ done:
 }
 
 void xx_gre_packet_init(xx_gre_packet *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GRE_PACKET, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GRE_PACKET, "bin")
 xx_gre_packet *xx_gre_packet_create(xx_io_device *d, int64_t b)
-{
-    xx_gre_packet *r = (xx_gre_packet *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gre_packet_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gre_packet, r, xx_gre_packet_init, d, b)
 void xx_gre_packet_destroy(xx_gre_packet *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

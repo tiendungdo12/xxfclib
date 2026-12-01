@@ -5,6 +5,7 @@
  * ID3v2.3/2.4 frames and padding are fully length-framed. Original metadata and encoded audio frames are exported; MPEG2/2.5, free bitrate, protected frames,
  * ID3v1/extended/unsynchronised tags and audio decoding are unsupported. File limit64MiB, member limit4096. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/audio_mpeg_mp3/xx_audio_mpeg_mp3.h"
 #include "../../common/xx_audiovisual_components.h"
 static __inline uint32_t mp_syncsafe(const uint8_t *p)
@@ -118,18 +119,9 @@ static bool audiovisual_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_audio_mpeg_mp3_init(xx_audio_mpeg_mp3 *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_AUDIO_MPEG_MP3, "mp3");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_AUDIO_MPEG_MP3, "mp3")
 xx_audio_mpeg_mp3 *xx_audio_mpeg_mp3_create(xx_io_device *d, int64_t at)
-{
-    xx_audio_mpeg_mp3 *r = (xx_audio_mpeg_mp3 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_audio_mpeg_mp3_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_audio_mpeg_mp3, r, xx_audio_mpeg_mp3_init, d, at)
 void xx_audio_mpeg_mp3_destroy(xx_audio_mpeg_mp3 *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

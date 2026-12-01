@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://raw.githubusercontent.com/openmm/openmm/master/wrappers/python/openmm/app/dcdfile.py */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/charmm_dcd/xx_charmm_dcd.h"
 #include "../../common/xx_binary_records.h"
 
@@ -59,18 +60,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_charmm_dcd_init(xx_charmm_dcd *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_CHARMM_DCD, "charmm_dcd");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_CHARMM_DCD, "charmm_dcd")
 xx_charmm_dcd *xx_charmm_dcd_create(xx_io_device *d, int64_t b)
-{
-    xx_charmm_dcd *r = (xx_charmm_dcd *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_charmm_dcd_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_charmm_dcd, r, xx_charmm_dcd_init, d, b)
 void xx_charmm_dcd_destroy(xx_charmm_dcd *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

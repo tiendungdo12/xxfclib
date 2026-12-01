@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://redis.io/docs/latest/develop/reference/protocol-spec/ */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/redis_resp/xx_redis_resp.h"
 #include "../../common/xx_container_wire_helpers.h"
 
@@ -77,18 +78,9 @@ done:
 }
 
 void xx_redis_resp_init(xx_redis_resp *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_REDIS_RESP, "resp");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_REDIS_RESP, "resp")
 xx_redis_resp *xx_redis_resp_create(xx_io_device *d, int64_t b)
-{
-    xx_redis_resp *r = (xx_redis_resp *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_redis_resp_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_redis_resp, r, xx_redis_resp_init, d, b)
 void xx_redis_resp_destroy(xx_redis_resp *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

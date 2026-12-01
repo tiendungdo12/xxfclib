@@ -6,6 +6,7 @@
  * directory references; original descriptor/directory/entity records exported; unsupported entity forms and external references declined. Bounded32MiB input,4096
  * components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/iges_model/xx_iges_model.h"
 #include "../../common/xx_component_lexer.h"
 
@@ -339,18 +340,9 @@ done:
 }
 
 void xx_iges_model_init(xx_iges_model *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_IGES_MODEL, "igs");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_IGES_MODEL, "igs")
 xx_iges_model *xx_iges_model_create(xx_io_device *d, int64_t at)
-{
-    xx_iges_model *r = (xx_iges_model *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_iges_model_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_iges_model, r, xx_iges_model_init, d, at)
 void xx_iges_model_destroy(xx_iges_model *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

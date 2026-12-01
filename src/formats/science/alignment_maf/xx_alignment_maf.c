@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://genome.ucsc.edu/FAQ/FAQformat.html#format5 */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/alignment_maf/xx_alignment_maf.h"
 #include "../../common/xx_sequence_alignment.h"
 static bool maf_header(memory_blob *b, scientific_text_token line)
@@ -63,18 +64,9 @@ done:
 }
 
 void xx_alignment_maf_init(xx_alignment_maf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ALIGNMENT_MAF, "alignment_maf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ALIGNMENT_MAF, "alignment_maf")
 xx_alignment_maf *xx_alignment_maf_create(xx_io_device *d, int64_t b)
-{
-    xx_alignment_maf *r = (xx_alignment_maf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_alignment_maf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_alignment_maf, r, xx_alignment_maf_init, d, b)
 void xx_alignment_maf_destroy(xx_alignment_maf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

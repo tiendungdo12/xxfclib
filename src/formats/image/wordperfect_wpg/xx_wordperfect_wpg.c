@@ -5,6 +5,7 @@
  * WordPerfect Graphics WPGv1 bitmap subset: complete version/header/counted start/palette/bitmap/end records, palette bounds and complete checked byte/row-copy RLE.
  * Original records and decoded packed bitmaps exported; v2, embedded PostScript, vector/unknown records declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/wordperfect_wpg/xx_wordperfect_wpg.h"
 #include "../../common/xx_component_binary.h"
 
@@ -173,18 +174,9 @@ static bool image_document_parse(Abstractformat *f, pm_stream *s, const uint8_t 
 }
 
 void xx_wordperfect_wpg_init(xx_wordperfect_wpg *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_WORDPERFECT_WPG, "wpg");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_WORDPERFECT_WPG, "wpg")
 xx_wordperfect_wpg *xx_wordperfect_wpg_create(xx_io_device *d, int64_t at)
-{
-    xx_wordperfect_wpg *r = (xx_wordperfect_wpg *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_wordperfect_wpg_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_wordperfect_wpg, r, xx_wordperfect_wpg_init, d, at)
 void xx_wordperfect_wpg_destroy(xx_wordperfect_wpg *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

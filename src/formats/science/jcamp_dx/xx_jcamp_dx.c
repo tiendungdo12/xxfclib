@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://iupac.org/what-we-do/digital-standards/jcamp-dx/ */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/jcamp_dx/xx_jcamp_dx.h"
 #include "../../common/xx_molecular_text.h"
 static bool molecular_jkey(memory_blob *b, scientific_text_token line, char key[64], scientific_text_token *value)
@@ -120,18 +121,9 @@ done:
 }
 
 void xx_jcamp_dx_init(xx_jcamp_dx *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_JCAMP_DX, "jcamp_dx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_JCAMP_DX, "jcamp_dx")
 xx_jcamp_dx *xx_jcamp_dx_create(xx_io_device *d, int64_t b)
-{
-    xx_jcamp_dx *r = (xx_jcamp_dx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_jcamp_dx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_jcamp_dx, r, xx_jcamp_dx_init, d, b)
 void xx_jcamp_dx_destroy(xx_jcamp_dx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

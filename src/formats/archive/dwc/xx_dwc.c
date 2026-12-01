@@ -3,6 +3,7 @@
  * Active ASCII names are safe and flat; inactive name bytes and timestamps
  * remain opaque. Bounded zero/raw controls only; no producer authority.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/dwc/xx_dwc.h"
 #include "../../common/xx_bounded_archive_reader.h"
 #include "../../common/xx_format_options.h"
@@ -348,22 +349,13 @@ void xx_dwc_init(xx_dwc *a, xx_io_device *device, int64_t base)
     a->archive_end = -1;
 }
 xx_dwc *xx_dwc_create(xx_io_device *device, int64_t base)
-{
-    xx_dwc *a = (xx_dwc *)xx_mem_alloc(sizeof(*a));
-    if (a) xx_dwc_init(a, device, base);
-    return a;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dwc, a, xx_dwc_init, device, base)
 void xx_dwc_destroy(xx_dwc *a)
 {
     if (a) xx_format_cleanup_extra_parameters(&a->format);
 }
 void xx_dwc_free(xx_dwc *a)
-{
-    if (a) {
-        xx_dwc_destroy(a);
-        xx_mem_free(a);
-    }
-}
+XX_ARCHIVE_FREE_BODY(a, xx_dwc_destroy)
 bool xx_dwc_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     dwc_info *i;

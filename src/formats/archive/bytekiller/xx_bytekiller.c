@@ -3,6 +3,8 @@
  * SPDX-License-Identifier: MIT AND BSD-2-Clause
  * ByteKiller/ANC/ACE/GRAC/McDisk/JEK: one listed and extracted payload.
  */
+#include "../../xx_format_small_templates.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/bytekiller/xx_bytekiller.h"
 #include "../../common/xx_format_options.h"
@@ -118,22 +120,13 @@ void xx_bytekiller_init(xx_bytekiller *archive, xx_io_device *device, int64_t ba
     archive->format.destroy = bk_vtable_destroy;
 }
 xx_bytekiller *xx_bytekiller_create(xx_io_device *device, int64_t base_address)
-{
-    xx_bytekiller *archive = (xx_bytekiller *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_bytekiller_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_bytekiller, archive, xx_bytekiller_init, device, base_address)
 void xx_bytekiller_destroy(xx_bytekiller *archive)
 {
     if (archive) xx_format_cleanup_extra_parameters(&archive->format);
 }
 void xx_bytekiller_free(xx_bytekiller *archive)
-{
-    if (archive) {
-        xx_bytekiller_destroy(archive);
-        xx_mem_free(archive);
-    }
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_bytekiller_destroy)
 bool xx_bytekiller_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
     bk_context context;
@@ -193,11 +186,7 @@ const xx_archive_record *xx_bytekiller_get_current_archive_record(Abstractformat
 }
 bool xx_bytekiller_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) return false;
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 bool xx_bytekiller_unpack_to_device(xx_bytekiller *archive, xx_io_device *destination, xx_pd_struct *pd)
 {

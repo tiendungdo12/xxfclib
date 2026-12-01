@@ -1,3 +1,4 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  *
@@ -25,6 +26,8 @@
  * with the 53 51 AC AE signature.
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/squeeze1/xx_squeeze1.h"
 #include "../../common/xx_format_options.h"
@@ -114,18 +117,7 @@ done:
 }
 
 static bool squeeze1_write_all(xx_io_device *device, const void *data, size_t size, xx_pd_struct *pd)
-{
-    size_t done = 0U;
-    if (!device || (!data && size != 0U)) return false;
-    while (done < size) {
-        ssize_t amount;
-        if (pd && xx_pd_is_stopped(pd)) return false;
-        amount = xx_io_write(device, (const uint8_t *)data + done, size - done);
-        if (amount <= 0 || (size_t)amount > size - done) return false;
-        done += (size_t)amount;
-    }
-    return true;
-}
+{ return xx_format_write_all(device, data, size, pd); }
 
 /* The stored name is a raw CP/M 8.3 name.  Keep it recognisable but render it
  * harmless for the filesystem; anything outside the safe set becomes '_'. */
@@ -754,11 +746,7 @@ void xx_squeeze1_init(xx_squeeze1 *archive, xx_io_device *device, int64_t base_a
 }
 
 xx_squeeze1 *xx_squeeze1_create(xx_io_device *device, int64_t base_address)
-{
-    xx_squeeze1 *archive = (xx_squeeze1 *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_squeeze1_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_squeeze1, archive, xx_squeeze1_init, device, base_address)
 
 void xx_squeeze1_destroy(xx_squeeze1 *archive)
 {
@@ -774,11 +762,7 @@ static void squeeze1_vtable_destroy(Abstractformat *self)
 }
 
 void xx_squeeze1_free(xx_squeeze1 *archive)
-{
-    if (!archive) return;
-    xx_squeeze1_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_squeeze1_destroy)
 
 bool xx_squeeze1_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
@@ -838,8 +822,7 @@ bool xx_squeeze1_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_squeeze1_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_squeeze1_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)

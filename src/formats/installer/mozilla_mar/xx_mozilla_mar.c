@@ -9,6 +9,7 @@
  * compressed update payloads or binary patches; this reader publishes the
  * exact indexed bytes and does not apply a Firefox update manifest.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/mozilla_mar/xx_mozilla_mar.h"
 #include "xxfclib/algo/store/xx_store.h"
 #include "xxfclib/io/xx_io.h"
@@ -247,11 +248,7 @@ void xx_mozilla_mar_init(xx_mozilla_mar *archive, xx_io_device *device, int64_t 
 }
 
 xx_mozilla_mar *xx_mozilla_mar_create(xx_io_device *device, int64_t base_address)
-{
-    xx_mozilla_mar *archive = (xx_mozilla_mar *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_mozilla_mar_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_mozilla_mar, archive, xx_mozilla_mar_init, device, base_address)
 
 void xx_mozilla_mar_destroy(xx_mozilla_mar *archive)
 {

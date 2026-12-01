@@ -6,6 +6,7 @@
  * descriptor/color program plus RGB raster exported using literal declared dimensions and black opaque background for unpainted pixels; no aspect-ratio resampling.
  * Transparent backgrounds, HLS, animation and other terminal controls declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/dec_sixel/xx_dec_sixel.h"
 #include "../../common/xx_component_binary.h"
 
@@ -112,18 +113,9 @@ done:
 }
 
 void xx_dec_sixel_init(xx_dec_sixel *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_DEC_SIXEL, "six");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_DEC_SIXEL, "six")
 xx_dec_sixel *xx_dec_sixel_create(xx_io_device *d, int64_t at)
-{
-    xx_dec_sixel *r = (xx_dec_sixel *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_dec_sixel_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dec_sixel, r, xx_dec_sixel_init, d, at)
 void xx_dec_sixel_destroy(xx_dec_sixel *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

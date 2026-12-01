@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/open-ephys/analysis-tools/blob/master/OpenEphys.py */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/openephys_continuous/xx_openephys_continuous.h"
 #include "../../common/xx_memory_blob.h"
 
@@ -45,18 +46,9 @@ done:
 }
 
 void xx_openephys_continuous_init(xx_openephys_continuous *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_OPENEPHYS_CONTINUOUS, "openephys_continuous");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_OPENEPHYS_CONTINUOUS, "openephys_continuous")
 xx_openephys_continuous *xx_openephys_continuous_create(xx_io_device *d, int64_t b)
-{
-    xx_openephys_continuous *r = (xx_openephys_continuous *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_openephys_continuous_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_openephys_continuous, r, xx_openephys_continuous_init, d, b)
 void xx_openephys_continuous_destroy(xx_openephys_continuous *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -3,6 +3,7 @@
  * Independently implemented from: https://raw.githubusercontent.com/DjVuLibre/djvulibre/master/libdjvu/IFFByteStream.cpp,
  * https://raw.githubusercontent.com/DjVuLibre/djvulibre/master/libdjvu/DjVuInfo.cpp Stored encoded components only; no rendering or external-resource access.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/document/djvu/xx_djvu.h"
 #include "../../common/xx_binary_cursor.h"
 
@@ -63,18 +64,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_djvu_init(xx_djvu *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_DJVU, "djvu");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_DJVU, "djvu")
 xx_djvu *xx_djvu_create(xx_io_device *d, int64_t b)
-{
-    xx_djvu *r = (xx_djvu *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_djvu_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_djvu, r, xx_djvu_init, d, b)
 void xx_djvu_destroy(xx_djvu *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

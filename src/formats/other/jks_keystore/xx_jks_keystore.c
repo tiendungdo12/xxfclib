@@ -3,6 +3,7 @@
  * Bounded primary grammar. Payloads are never executed.
  */
 /* Primary: https://github.com/openjdk/jdk/blob/master/src/java.base/share/classes/sun/security/provider/JavaKeyStore.java */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/jks_keystore/xx_jks_keystore.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_protocol_framing.h"
@@ -72,18 +73,9 @@ done:
 }
 
 void xx_jks_keystore_init(xx_jks_keystore *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_JKS_KEYSTORE, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_JKS_KEYSTORE, "bin")
 xx_jks_keystore *xx_jks_keystore_create(xx_io_device *d, int64_t b)
-{
-    xx_jks_keystore *r = (xx_jks_keystore *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_jks_keystore_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_jks_keystore, r, xx_jks_keystore_init, d, b)
 void xx_jks_keystore_destroy(xx_jks_keystore *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

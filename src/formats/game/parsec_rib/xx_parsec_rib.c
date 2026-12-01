@@ -3,6 +3,7 @@
  * Parsec RIB reverse-stream decoder. The grammar follows the stream's
  * backward cursors; malformed references and output sizes are rejected.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/parsec_rib/xx_parsec_rib.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -181,11 +182,7 @@ void xx_parsec_rib_init(xx_parsec_rib *reader, xx_io_device *device, int64_t bas
 }
 
 xx_parsec_rib *xx_parsec_rib_create(xx_io_device *device, int64_t base_address)
-{
-    xx_parsec_rib *reader = (xx_parsec_rib *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_parsec_rib_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_parsec_rib, reader, xx_parsec_rib_init, device, base_address)
 
 void xx_parsec_rib_destroy(xx_parsec_rib *reader)
 {

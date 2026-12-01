@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://www.rfc-editor.org/rfc/rfc9260.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/sctp_packet/xx_sctp_packet.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_security_framing.h"
@@ -40,18 +41,9 @@ done:
 }
 
 void xx_sctp_packet_init(xx_sctp_packet *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SCTP_PACKET, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SCTP_PACKET, "bin")
 xx_sctp_packet *xx_sctp_packet_create(xx_io_device *d, int64_t b)
-{
-    xx_sctp_packet *r = (xx_sctp_packet *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sctp_packet_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sctp_packet, r, xx_sctp_packet_init, d, b)
 void xx_sctp_packet_destroy(xx_sctp_packet *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://gfa-spec.github.io/GFA-spec/GFA1.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/assembly_gfa/xx_assembly_gfa.h"
 #include "../../common/xx_sequence_alignment.h"
 typedef struct gfa_edge {
@@ -148,18 +149,9 @@ done:
 }
 
 void xx_assembly_gfa_init(xx_assembly_gfa *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ASSEMBLY_GFA, "assembly_gfa");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ASSEMBLY_GFA, "assembly_gfa")
 xx_assembly_gfa *xx_assembly_gfa_create(xx_io_device *d, int64_t b)
-{
-    xx_assembly_gfa *r = (xx_assembly_gfa *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_assembly_gfa_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_assembly_gfa, r, xx_assembly_gfa_init, d, b)
 void xx_assembly_gfa_destroy(xx_assembly_gfa *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

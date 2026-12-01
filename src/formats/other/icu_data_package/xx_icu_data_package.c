@@ -3,6 +3,7 @@
  * Layout reference: https://github.com/unicode-org/icu/blob/main/icu4c/source/common/udata.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/icu_data_package/xx_icu_data_package.h"
 #include "../../common/xx_sfx_carrier.h"
 
@@ -81,18 +82,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return sfx_carrier_parse(f, s, pd) && carrier_members(s, pd);
 }
 void xx_icu_data_package_init(xx_icu_data_package *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ICU_DATA_PACKAGE, "dat");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ICU_DATA_PACKAGE, "dat")
 xx_icu_data_package *xx_icu_data_package_create(xx_io_device *d, int64_t b)
-{
-    xx_icu_data_package *r = (xx_icu_data_package *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_icu_data_package_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_icu_data_package, r, xx_icu_data_package_init, d, b)
 void xx_icu_data_package_destroy(xx_icu_data_package *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -4,6 +4,7 @@
  * Smacker2/4 with complete Huffman-tree size descriptors, frame-size/type tables and bounded audio/palette/video packets. Original encoded trees and frames are exported;
  * compressed codec/tree semantics remain encoded and unknown extensions are unsupported. File limit64MiB, member limit4096. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/video/rad_smacker/xx_rad_smacker.h"
 #include "../../common/xx_audiovisual_components.h"
 static bool audiovisual_quick(Abstractformat *f, uint64_t n)
@@ -102,18 +103,9 @@ static bool audiovisual_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_rad_smacker_init(xx_rad_smacker *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_RAD_SMACKER, "smk");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_RAD_SMACKER, "smk")
 xx_rad_smacker *xx_rad_smacker_create(xx_io_device *d, int64_t at)
-{
-    xx_rad_smacker *r = (xx_rad_smacker *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_rad_smacker_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_rad_smacker, r, xx_rad_smacker_init, d, at)
 void xx_rad_smacker_destroy(xx_rad_smacker *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

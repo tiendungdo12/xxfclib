@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/tar_compress/xx_tar_compress.h"
 
 #include "../tar_common/xx_tar_common.h"
@@ -90,11 +91,7 @@ void xx_tar_compress_init(xx_tar_compress *archive, xx_io_device *device, int64_
 }
 
 xx_tar_compress *xx_tar_compress_create(xx_io_device *device, int64_t base_address)
-{
-    xx_tar_compress *archive = (xx_tar_compress *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_tar_compress_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tar_compress, archive, xx_tar_compress_init, device, base_address)
 
 void xx_tar_compress_destroy(xx_tar_compress *archive)
 {
@@ -115,11 +112,7 @@ static void tar_compress_vtable_destroy(Abstractformat *self)
 }
 
 void xx_tar_compress_free(xx_tar_compress *archive)
-{
-    if (!archive) return;
-    xx_tar_compress_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_tar_compress_destroy)
 
 bool xx_tar_compress_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {

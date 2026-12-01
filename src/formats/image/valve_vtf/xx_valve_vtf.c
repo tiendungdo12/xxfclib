@@ -3,6 +3,7 @@
  * Layout reference: https://raw.githubusercontent.com/ValveSoftware/source-sdk-2013/master/src/public/vtf/vtf.h
  * Valve VTF 7.0–7.2 encoded thumbnails and mip/frame/face surfaces (RGBA/RGB/BGR/BGRA, DXT1/3/5). Resource-table 7.3+ and Xbox variants are rejected; no pixel decoding.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/valve_vtf/xx_valve_vtf.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -78,18 +79,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_valve_vtf_init(xx_valve_vtf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_VALVE_VTF, "vtf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_VALVE_VTF, "vtf")
 xx_valve_vtf *xx_valve_vtf_create(xx_io_device *d, int64_t b)
-{
-    xx_valve_vtf *r = (xx_valve_vtf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_valve_vtf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_valve_vtf, r, xx_valve_vtf_init, d, b)
 void xx_valve_vtf_destroy(xx_valve_vtf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

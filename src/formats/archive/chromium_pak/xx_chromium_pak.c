@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Format independently implemented from Chromium's tools/grit/grit/format/data_pack.py.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/chromium_pak/xx_chromium_pak.h"
 #include "../../ue2_indexed.h"
 #include "xxfclib/data/xx_data.h"
@@ -111,9 +112,4 @@ void xx_chromium_pak_destroy(xx_chromium_pak *a)
     if (a) ue2_destroy_format(&a->format);
 }
 void xx_chromium_pak_free(xx_chromium_pak *a)
-{
-    if (a) {
-        xx_chromium_pak_destroy(a);
-        xx_mem_free(a);
-    }
-}
+XX_ARCHIVE_FREE_BODY(a, xx_chromium_pak_destroy)

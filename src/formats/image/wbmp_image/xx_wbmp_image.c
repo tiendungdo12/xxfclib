@@ -5,6 +5,7 @@
  * WAP WBMP type0: canonical bounded unsigned varints, positive dimensions, complete row-packed one-bit bitmap and exact EOF. Original descriptor and packed bitmap
  * exported; extension types declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/wbmp_image/xx_wbmp_image.h"
 #include "../../common/xx_component_binary.h"
 
@@ -43,18 +44,9 @@ static bool scene_bitmap_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_wbmp_image_init(xx_wbmp_image *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_WBMP_IMAGE, "wbmp");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_WBMP_IMAGE, "wbmp")
 xx_wbmp_image *xx_wbmp_image_create(xx_io_device *d, int64_t at)
-{
-    xx_wbmp_image *r = (xx_wbmp_image *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_wbmp_image_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_wbmp_image, r, xx_wbmp_image_init, d, at)
 void xx_wbmp_image_destroy(xx_wbmp_image *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

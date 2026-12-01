@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://manual.gromacs.org/current/reference-manual/file-formats.html#gro */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/gromacs_gro/xx_gromacs_gro.h"
 #include "../../common/xx_scientific_text.h"
 static bool gro_fixed(memory_blob *b, scientific_text_token v, unsigned decimals)
@@ -45,18 +46,9 @@ done:
 }
 
 void xx_gromacs_gro_init(xx_gromacs_gro *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GROMACS_GRO, "gromacs_gro");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GROMACS_GRO, "gromacs_gro")
 xx_gromacs_gro *xx_gromacs_gro_create(xx_io_device *d, int64_t b)
-{
-    xx_gromacs_gro *r = (xx_gromacs_gro *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gromacs_gro_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gromacs_gro, r, xx_gromacs_gro_init, d, b)
 void xx_gromacs_gro_destroy(xx_gromacs_gro *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -20,6 +20,7 @@
  * "Files\"; a member is read by decoding its group once (the last decoded
  * group is kept) and copying its slice. Nothing is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/palminput_360/xx_palminput_360.h"
 #include "../../common/xx_executable_carrier.h"
 #include "../../common/xx_pe_resource_walk.h"
@@ -288,11 +289,7 @@ void xx_palminput_360_init(xx_palminput_360 *r, xx_io_device *d, int64_t b)
     }
 }
 xx_palminput_360 *xx_palminput_360_create(xx_io_device *d, int64_t b)
-{
-    xx_palminput_360 *r = (xx_palminput_360 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_palminput_360_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_palminput_360, r, xx_palminput_360_init, d, b)
 void xx_palminput_360_destroy(xx_palminput_360 *r)
 {
     if (!r) return;

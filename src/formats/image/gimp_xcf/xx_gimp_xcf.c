@@ -5,6 +5,7 @@
  * encoded tiles and structures exported; zlib/fractal compression, newer precision versions and rendering unsupported. Layer masks and unallocated empty tile levels
  * supported; bounded editing-state property payloads retained opaque. Limits64MiB input,4096 components; encoded assets are never executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/gimp_xcf/xx_gimp_xcf.h"
 #include "../../common/xx_component_binary.h"
 
@@ -314,18 +315,9 @@ done:
 }
 
 void xx_gimp_xcf_init(xx_gimp_xcf *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_GIMP_XCF, "xcf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_GIMP_XCF, "xcf")
 xx_gimp_xcf *xx_gimp_xcf_create(xx_io_device *d, int64_t at)
-{
-    xx_gimp_xcf *r = (xx_gimp_xcf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gimp_xcf_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gimp_xcf, r, xx_gimp_xcf_init, d, at)
 void xx_gimp_xcf_destroy(xx_gimp_xcf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

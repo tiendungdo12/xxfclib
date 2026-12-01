@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://www.teledynelecroy.com/support/knowledgebase.aspx?docid=556 */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/lecroy_trc/xx_lecroy_trc.h"
 #include "../../common/xx_memory_blob.h"
 
@@ -48,18 +49,9 @@ done:
 }
 
 void xx_lecroy_trc_init(xx_lecroy_trc *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_LECROY_TRC, "lecroy_trc");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_LECROY_TRC, "lecroy_trc")
 xx_lecroy_trc *xx_lecroy_trc_create(xx_io_device *d, int64_t b)
-{
-    xx_lecroy_trc *r = (xx_lecroy_trc *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_lecroy_trc_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_lecroy_trc, r, xx_lecroy_trc_init, d, b)
 void xx_lecroy_trc_destroy(xx_lecroy_trc *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

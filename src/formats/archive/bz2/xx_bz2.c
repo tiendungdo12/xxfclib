@@ -18,7 +18,10 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
  * SOFTWARE.
  */
+#include "../../xx_format_small_templates.h"
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xx_bz2_private.h"
 #include "xxfclib/formats/archive/bz2/xx_bz2.h"
@@ -260,12 +263,7 @@ static void xx_bz2_vtable_destroy(Abstractformat *self)
 }
 
 void xx_bz2_free(xx_bz2 *bz2)
-{
-    if (bz2) {
-        xx_bz2_destroy(bz2);
-        xx_mem_free(bz2);
-    }
-}
+XX_ARCHIVE_FREE_BODY(bz2, xx_bz2_destroy)
 
 bool xx_bz2_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
@@ -332,10 +330,7 @@ bool xx_bz2_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_bz2_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_bz2_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
@@ -460,13 +455,7 @@ const xx_archive_record *xx_bz2_get_current_archive_record(Abstractformat *self,
 
 bool xx_bz2_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) {
-        return false;
-    }
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 
 bool xx_bz2_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)

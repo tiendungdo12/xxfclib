@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://docs.ase-lib.org/_modules/ase/io/res.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/shelx_res/xx_shelx_res.h"
 #include "../../common/xx_scientific_structure.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -77,18 +78,9 @@ done:
 }
 
 void xx_shelx_res_init(xx_shelx_res *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SHELX_RES, "shelx_res");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SHELX_RES, "shelx_res")
 xx_shelx_res *xx_shelx_res_create(xx_io_device *d, int64_t b)
-{
-    xx_shelx_res *r = (xx_shelx_res *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_shelx_res_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_shelx_res, r, xx_shelx_res_init, d, b)
 void xx_shelx_res_destroy(xx_shelx_res *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

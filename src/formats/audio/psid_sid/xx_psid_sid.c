@@ -5,6 +5,7 @@
 /* Layout: https://github.com/libsidplayfp/libsidplayfp/blob/master/src/sidtune/PSID.cpp
  * PSID v1/v2 and RSID v2, single SID, bounded declared data offset/load extent/song/flag fields. Exports original header/load prefix/program bytes without execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/psid_sid/xx_psid_sid.h"
 #include "../../common/xx_retro_disk_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -54,18 +55,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_psid_sid_init(xx_psid_sid *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_PSID_SID, "sid");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_PSID_SID, "sid")
 xx_psid_sid *xx_psid_sid_create(xx_io_device *d, int64_t b)
-{
-    xx_psid_sid *r = (xx_psid_sid *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_psid_sid_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_psid_sid, r, xx_psid_sid_init, d, b)
 void xx_psid_sid_destroy(xx_psid_sid *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -2,6 +2,9 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/firmware/uimage/xx_uimage.h"
@@ -40,6 +43,7 @@
 #define XX_UIMAGE_MAX_MEMBERS 1024U
 
 /** Streaming buffer for the payload CRC pass. */
+#include "../../xx_format_arithmetic.h"
 #define XX_UIMAGE_STAGING_SIZE 65536U
 
 typedef struct xx_uimage_member_s {
@@ -80,26 +84,12 @@ static void xx_uimage_vtable_destroy(Abstractformat *self);
  * principle and long is 32-bit on Win64. */
 static bool xx_uimage_read_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    uint8_t *out = (uint8_t *)data;
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t got = xx_io_read(device, out + done, size - done);
-        if (got <= 0 || (size_t)got > size - done) return false;
-        done += (size_t)got;
-    }
-    return true;
+    return (data != NULL || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 static bool xx_uimage_add(int64_t left, uint64_t right, int64_t *result)
 {
-    if (!result || left < 0 || right > (uint64_t)(INT64_MAX - left)) {
-        return false;
-    }
-    *result = left + (int64_t)right;
-    return true;
+    return xx_format_add_nonnegative(left, right, result);
 }
 
 /* True when [offset, offset + size) lies inside [0, total_size). */
@@ -488,35 +478,11 @@ static void xx_uimage_archive_stream_free(void *pointer)
 /* ------------------------------------------------------------------------ */
 
 void xx_uimage_init(xx_uimage *uimage, xx_io_device *dev, int64_t base_address)
-{
-    if (!uimage) return;
-    xx_mem_zero(uimage, sizeof(*uimage));
-    xx_format_init(&uimage->format, dev, base_address);
-    uimage->format.endian = XX_ENDIAN_BIG;
-    uimage->format.file_type = XX_UIMAGE_FILE_TYPE;
-    uimage->format.format_type = XX_TYPE_ARCHIVE;
-    uimage->format.is_archive = true;
-    xx_format_set_mime_type(&uimage->format, "application/x-uimage");
-    xx_format_set_extension(&uimage->format, "uimg");
-    uimage->format.check_is_valid = xx_uimage_check_is_valid;
-    uimage->format.handle_base_info = xx_uimage_handle_base_info;
-    uimage->format.get_format_size = xx_uimage_get_format_size;
-    uimage->format.get_number_of_archive_records = xx_uimage_get_number_of_archive_records;
-    uimage->format.create_archive_records_reading = xx_uimage_create_archive_records_reading;
-    uimage->format.get_current_archive_record = xx_uimage_get_current_archive_record;
-    uimage->format.unpack_current_archive_record = xx_uimage_unpack_current_archive_record;
-    uimage->format.archive_record_move_to_next = xx_uimage_archive_record_move_to_next;
-    uimage->format.free_archive_records_reading = xx_uimage_free_archive_records_reading;
-    uimage->format.destroy = xx_uimage_vtable_destroy;
-    uimage->archive_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(uimage, dev, base_address, XX_ENDIAN_BIG, XX_UIMAGE_FILE_TYPE,
+    "application/x-uimage", "uimg", xx_uimage, uimage->format.destroy = xx_uimage_vtable_destroy; uimage->archive_end = -1;)
 
 xx_uimage *xx_uimage_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_uimage *uimage = (xx_uimage *)xx_mem_alloc(sizeof(*uimage));
-    if (uimage) xx_uimage_init(uimage, dev, base_address);
-    return uimage;
-}
+XX_ARCHIVE_CREATE_BODY(xx_uimage, uimage, xx_uimage_init, dev, base_address)
 
 void xx_uimage_destroy(xx_uimage *uimage)
 {
@@ -598,18 +564,12 @@ bool xx_uimage_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_uimage_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_uimage_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return 0U;
-    }
-    return ((xx_uimage *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_uimage *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_uimage_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

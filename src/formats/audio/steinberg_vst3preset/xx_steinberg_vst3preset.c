@@ -4,6 +4,7 @@
  * VST3 preset version1 UID and complete List directory of unique Comp/Cont/Info chunks with disjoint exact extents. Original opaque plugin states/XML bytes exported;
  * plugin loading, state interpretation and unknown chunk IDs are unsupported. Limit64MiB,4096 components. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/steinberg_vst3preset/xx_steinberg_vst3preset.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -40,18 +41,9 @@ static bool texture_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_steinberg_vst3preset_init(xx_steinberg_vst3preset *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_STEINBERG_VST3PRESET, "vstpreset");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_STEINBERG_VST3PRESET, "vstpreset")
 xx_steinberg_vst3preset *xx_steinberg_vst3preset_create(xx_io_device *d, int64_t at)
-{
-    xx_steinberg_vst3preset *r = (xx_steinberg_vst3preset *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_steinberg_vst3preset_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_steinberg_vst3preset, r, xx_steinberg_vst3preset_init, d, at)
 void xx_steinberg_vst3preset_destroy(xx_steinberg_vst3preset *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

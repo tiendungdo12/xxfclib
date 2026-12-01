@@ -5,6 +5,8 @@
  * records and exports encoded HEAD metadata and each stored PCM channel. Multi-block/multitrack streams, DSP ADPCM, alternate beta headers and audio playback
  * unsupported.
  */
+#include "../../xx_format_small_templates.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/nintendo_brstm/xx_nintendo_brstm.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -23,61 +25,18 @@ static bool stop(xx_pd_struct *pd)
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i)
-        if (overlap(at, n, (uint64_t)(s->items[i].offset - f->base_address), (uint64_t)s->items[i].size)) return false;
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    return pm_add_disjoint(f, s, name, at, n, total, 4096);
 }
 typedef struct rg {
     uint64_t at, n;
 } rg;
 static bool reserve(rg *r, unsigned *count, unsigned maximum, uint64_t at, uint64_t n, uint64_t lower, uint64_t end)
 {
-    unsigned i;
-    if (*count >= maximum || at < lower || !span(at, n, end)) return false;
-    for (i = 0; i < *count; ++i)
-        if (overlap(at, n, r[i].at, r[i].n)) return false;
-    r[*count].at = at;
-    r[*count].n = n;
-    ++*count;
-    return true;
+    XX_FORMAT_RESERVE_OVERLAP_BODY(r, count, maximum, at, n, lower, end)
 }
 static bool zeros(Abstractformat *f, uint64_t at, uint64_t n, xx_pd_struct *pd)
 {
-    size_t capacity = xx_get_file_buffer_size();
-    uint8_t *b = NULL;
-    bool buffer_result = false;
-    if (n) {
-        if (capacity > n) capacity = (size_t)n;
-        b = (uint8_t *)xx_mem_alloc(capacity);
-        if (!b) {
-            buffer_result = (false);
-            goto buffer_done;
-        }
-    }
-    size_t i;
-    while (n) {
-        size_t part = n > capacity ? capacity : (size_t)n;
-        if (stop(pd) || !pm_read(f, (int64_t)at, b, part)) {
-            buffer_result = (false);
-            goto buffer_done;
-        }
-        for (i = 0; i < part; ++i)
-            if (b[i]) {
-                buffer_result = (false);
-                goto buffer_done;
-            }
-        at += part;
-        n -= part;
-    }
-    {
-        buffer_result = (true);
-        goto buffer_done;
-    }
-buffer_done:
-    xx_mem_free(b);
-    return buffer_result;
+    return pm_zeros(f, at, n, pd);
 }
 static bool section(Abstractformat *f, uint64_t at, uint64_t total, const char *magic, uint32_t n, xx_pd_struct *pd)
 {
@@ -151,18 +110,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_nintendo_brstm_init(xx_nintendo_brstm *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_NINTENDO_BRSTM, "brstm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_NINTENDO_BRSTM, "brstm")
 xx_nintendo_brstm *xx_nintendo_brstm_create(xx_io_device *d, int64_t b)
-{
-    xx_nintendo_brstm *r = (xx_nintendo_brstm *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nintendo_brstm_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nintendo_brstm, r, xx_nintendo_brstm_init, d, b)
 void xx_nintendo_brstm_destroy(xx_nintendo_brstm *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

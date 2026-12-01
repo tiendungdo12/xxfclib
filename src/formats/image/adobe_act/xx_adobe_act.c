@@ -6,6 +6,7 @@
  * optional descriptor exported; no color-space conversion. Signatureless fixed-size palette recognition is an ambiguous fallback after structured readers. Bounded32MiB
  * input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/adobe_act/xx_adobe_act.h"
 #include "../../common/xx_component_binary.h"
 
@@ -37,18 +38,9 @@ static bool scene_bitmap_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_adobe_act_init(xx_adobe_act *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_ADOBE_ACT, "act");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_ADOBE_ACT, "act")
 xx_adobe_act *xx_adobe_act_create(xx_io_device *d, int64_t at)
-{
-    xx_adobe_act *r = (xx_adobe_act *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_adobe_act_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_adobe_act, r, xx_adobe_act_init, d, at)
 void xx_adobe_act_destroy(xx_adobe_act *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

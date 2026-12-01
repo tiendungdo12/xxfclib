@@ -5,6 +5,7 @@
  * accelerator100/72-byte convention. Counts, names, bitmap sizes and character references are bounded. Original typed tables remain encoded; unknown table types/format
  * flags and font rendering are unsupported. Limit64MiB,4096 components. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/font/font_pcf/xx_font_pcf.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -241,18 +242,9 @@ done:
 }
 
 void xx_font_pcf_init(xx_font_pcf *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_FONT_PCF, "pcf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_FONT_PCF, "pcf")
 xx_font_pcf *xx_font_pcf_create(xx_io_device *d, int64_t at)
-{
-    xx_font_pcf *r = (xx_font_pcf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_font_pcf_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_font_pcf, r, xx_font_pcf_init, d, at)
 void xx_font_pcf_destroy(xx_font_pcf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

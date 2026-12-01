@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/msgpack/msgpack/blob/master/spec.md */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/msgpack/xx_msgpack.h"
 #include "../../common/xx_serialized_value_helpers.h"
 
@@ -115,18 +116,9 @@ done:
 }
 
 void xx_msgpack_init(xx_msgpack *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_MSGPACK, "msgpack");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_MSGPACK, "msgpack")
 xx_msgpack *xx_msgpack_create(xx_io_device *d, int64_t b)
-{
-    xx_msgpack *r = (xx_msgpack *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_msgpack_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_msgpack, r, xx_msgpack_init, d, b)
 void xx_msgpack_destroy(xx_msgpack *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

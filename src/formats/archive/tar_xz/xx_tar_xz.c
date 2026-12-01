@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/tar_xz/xx_tar_xz.h"
 #include "xx_tar_xz_private.h"
 
@@ -252,11 +253,7 @@ void xx_tar_xz_init(xx_tar_xz *tar_xz, xx_io_device *dev, int64_t base_address)
 }
 
 xx_tar_xz *xx_tar_xz_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_tar_xz *tar_xz = (xx_tar_xz *)xx_mem_alloc(sizeof(*tar_xz));
-    if (tar_xz) xx_tar_xz_init(tar_xz, dev, base_address);
-    return tar_xz;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tar_xz, tar_xz, xx_tar_xz_init, dev, base_address)
 
 void xx_tar_xz_destroy(xx_tar_xz *tar_xz)
 {
@@ -278,11 +275,7 @@ static void xx_tar_xz_vtable_destroy(Abstractformat *self)
 }
 
 void xx_tar_xz_free(xx_tar_xz *tar_xz)
-{
-    if (!tar_xz) return;
-    xx_tar_xz_destroy(tar_xz);
-    xx_mem_free(tar_xz);
-}
+XX_ARCHIVE_FREE_BODY(tar_xz, xx_tar_xz_destroy)
 
 bool xx_tar_xz_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {

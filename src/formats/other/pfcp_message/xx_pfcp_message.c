@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://www.etsi.org/deliver/etsi_TS/129200_129299/129244/17.06.00_60/ts_129244v170600p.pdf */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/pfcp_message/xx_pfcp_message.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_network_packet.h"
@@ -52,18 +53,9 @@ done:
 }
 
 void xx_pfcp_message_init(xx_pfcp_message *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_PFCP_MESSAGE, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_PFCP_MESSAGE, "bin")
 xx_pfcp_message *xx_pfcp_message_create(xx_io_device *d, int64_t b)
-{
-    xx_pfcp_message *r = (xx_pfcp_message *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_pfcp_message_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pfcp_message, r, xx_pfcp_message_init, d, b)
 void xx_pfcp_message_destroy(xx_pfcp_message *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

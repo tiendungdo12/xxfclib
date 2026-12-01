@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/archives/xchz.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/sfx_chz/xx_sfx_chz.h"
 #include "../../common/xx_executable_carrier.h"
 
@@ -63,22 +64,13 @@ void xx_sfx_chz_init(xx_sfx_chz *r, xx_io_device *d, int64_t b)
     }
 }
 xx_sfx_chz *xx_sfx_chz_create(xx_io_device *d, int64_t b)
-{
-    xx_sfx_chz *r = (xx_sfx_chz *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sfx_chz_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_chz, r, xx_sfx_chz_init, d, b)
 void xx_sfx_chz_destroy(xx_sfx_chz *r)
 {
     if (r) member_destroy(&r->format);
 }
 void xx_sfx_chz_free(xx_sfx_chz *r)
-{
-    if (r) {
-        xx_sfx_chz_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_sfx_chz_destroy)
 bool xx_sfx_chz_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return member_open(f, pd);

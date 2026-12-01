@@ -18,6 +18,8 @@
  * 0x1F 0x9D, which is handled by the unixcompress reader.
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/unixcompact/xx_unixcompact.h"
 #include "../../common/xx_format_options.h"
@@ -42,6 +44,7 @@
 #define XX_UNIXCOMPACT_HEADER_SIZE 2
 /* Two magic bytes plus at least one byte of code: anything shorter cannot
  * even carry the end-of-file symbol. */
+#include "../../xx_format_small_templates.h"
 #define XX_UNIXCOMPACT_MIN_SIZE 4
 
 static void xx_unixcompact_vtable_destroy(Abstractformat *self);
@@ -531,11 +534,7 @@ void xx_unixcompact_init(xx_unixcompact *archive, xx_io_device *device, int64_t 
 }
 
 xx_unixcompact *xx_unixcompact_create(xx_io_device *device, int64_t base_address)
-{
-    xx_unixcompact *archive = (xx_unixcompact *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_unixcompact_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_unixcompact, archive, xx_unixcompact_init, device, base_address)
 
 void xx_unixcompact_destroy(xx_unixcompact *archive)
 {
@@ -552,11 +551,7 @@ static void xx_unixcompact_vtable_destroy(Abstractformat *self)
 }
 
 void xx_unixcompact_free(xx_unixcompact *archive)
-{
-    if (!archive) return;
-    xx_unixcompact_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_unixcompact_destroy)
 
 bool xx_unixcompact_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
@@ -601,10 +596,7 @@ bool xx_unixcompact_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_unixcompact_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_unixcompact_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
@@ -641,13 +633,7 @@ const xx_archive_record *xx_unixcompact_get_current_archive_record(Abstractforma
 
 bool xx_unixcompact_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) {
-        return false;
-    }
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 
 /* Read the packed extent the reader already computed and decode all of it.

@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://www.esri.com/library/whitepapers/pdfs/shapefile.pdf */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/esri_shp/xx_esri_shp.h"
 #include "../../common/xx_numeric_values.h"
 
@@ -112,18 +113,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_esri_shp_init(xx_esri_shp *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ESRI_SHP, "esri_shp");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ESRI_SHP, "esri_shp")
 xx_esri_shp *xx_esri_shp_create(xx_io_device *d, int64_t b)
-{
-    xx_esri_shp *r = (xx_esri_shp *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_esri_shp_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_esri_shp, r, xx_esri_shp_init, d, b)
 void xx_esri_shp_destroy(xx_esri_shp *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

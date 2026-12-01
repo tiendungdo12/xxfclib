@@ -3,6 +3,7 @@
  * Bounded primary grammar. Payloads are never executed.
  */
 /* Primary: https://www.rfc-editor.org/rfc/rfc6455.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/websocket_frames/xx_websocket_frames.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_protocol_framing.h"
@@ -70,18 +71,9 @@ done:
 }
 
 void xx_websocket_frames_init(xx_websocket_frames *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_WEBSOCKET_FRAMES, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_WEBSOCKET_FRAMES, "bin")
 xx_websocket_frames *xx_websocket_frames_create(xx_io_device *d, int64_t b)
-{
-    xx_websocket_frames *r = (xx_websocket_frames *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_websocket_frames_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_websocket_frames, r, xx_websocket_frames_init, d, b)
 void xx_websocket_frames_destroy(xx_websocket_frames *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

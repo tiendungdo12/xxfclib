@@ -2,6 +2,10 @@
  * SPDX-License-Identifier: MIT
  * Native Atari DOS 2.x reader from published ATR and DOS sector structures.
  */
+#include "../../xx_format_small_templates.h"
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_archive_staging.h"
+#include "../../xx_archive_option_limits.h"
 #include "xxfclib/formats/filesystem/atari_dos2/xx_atari_dos2.h"
 #include "../../common/xx_format_options.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -348,11 +352,7 @@ void xx_atari_dos2_init(xx_atari_dos2 *v, xx_io_device *device, int64_t base)
     xx_atari_dos2_init_ex(v, device, base, XX_ATARI_DOS2_AUTO);
 }
 xx_atari_dos2 *xx_atari_dos2_create(xx_io_device *device, int64_t base)
-{
-    xx_atari_dos2 *v = (xx_atari_dos2 *)xx_mem_alloc(sizeof(*v));
-    if (v) xx_atari_dos2_init(v, device, base);
-    return v;
-}
+XX_ARCHIVE_CREATE_BODY(xx_atari_dos2, v, xx_atari_dos2_init, device, base)
 void xx_atari_dos2_destroy(xx_atari_dos2 *v)
 {
     if (v) xx_format_cleanup_extra_parameters(&v->format);
@@ -419,25 +419,7 @@ static bool cb_record(xx_archive_record *record, const cb_view *v, const cb_memb
 }
 xx_archive_record_state *xx_atari_dos2_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)
 {
-    cb_view *v = cb_parse(self, pd);
-    xx_archive_record_state *state;
-    if (!v) return NULL;
-    state = (xx_archive_record_state *)xx_mem_alloc(sizeof(*state));
-    if (!state) {
-        cb_view_free(v);
-        return NULL;
-    }
-    xx_archive_record_state_init(state, self);
-    state->internal_state = v;
-    state->free_internal = cb_view_free;
-    state->total_records = (int64_t)v->count;
-    if (!xx_format_append_options(&state->options, options) || (v->count && !cb_record(&state->current_record, v, v->members))) {
-        xx_archive_record_state_free(state);
-        return NULL;
-    }
-    state->has_record = v->count != 0U;
-    state->current_index = v->count ? 0 : -1;
-    return state;
+    XX_CBM_RECORDS_CREATE_BODY(self, options, pd)
 }
 const xx_archive_record *xx_atari_dos2_get_current_archive_record(Abstractformat *self, xx_archive_record_state *state)
 {
@@ -445,43 +427,10 @@ const xx_archive_record *xx_atari_dos2_get_current_archive_record(Abstractformat
 }
 bool xx_atari_dos2_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    cb_view *v;
-    if (!self || !state || state->format != self || !state->has_record || !(v = (cb_view *)state->internal_state) || cb_stopped(pd)) return false;
-    if (v->index + 1U >= v->count) {
-        v->index = v->count;
-        state->has_record = false;
-        state->current_index = -1;
-        xx_archive_record_cleanup(&state->current_record);
-        xx_archive_record_init(&state->current_record);
-        return false;
-    }
-    if (!cb_record(&state->current_record, v, v->members + v->index + 1U)) {
-        state->has_record = false;
-        return false;
-    }
-    ++v->index;
-    ++state->current_index;
-    return true;
+    XX_CBM_RECORDS_NEXT_BODY(self, state, pd)
 }
 static uint64_t cb_limit(Abstractformat *self, const xx_list_s *options, uint32_t id, uint64_t fallback)
-{
-    const xx_var *value = xx_format_resolve_extra_parameter(self, options, id);
-    if (!value) return fallback;
-    switch (value->type) {
-        case XX_VAR_TYPE_UINT8:
-        case XX_VAR_TYPE_UINT16:
-        case XX_VAR_TYPE_UINT32:
-        case XX_VAR_TYPE_UINT64: return xx_var_get_u64(value);
-        case XX_VAR_TYPE_INT8:
-        case XX_VAR_TYPE_INT16:
-        case XX_VAR_TYPE_INT32:
-        case XX_VAR_TYPE_INT64: {
-            int64_t n = xx_var_get_i64(value);
-            return n < 0 ? fallback : (uint64_t)n;
-        }
-        default: return fallback;
-    }
-}
+{ return xx_archive_option_limit(self, options, id, fallback); }
 static bool cb_limits(Abstractformat *self, xx_archive_record_state *state, const cb_view *v, const cb_member *m, size_t *buffer_size)
 {
     *buffer_size = m->size < CB_COPY ? m->size : CB_COPY;
@@ -548,34 +497,7 @@ bool xx_atari_dos2_extract_record_to_device(Abstractformat *self, xx_archive_rec
 }
 static xx_io_device *cb_stage(const char *destination, char **stage_path)
 {
-    unsigned attempt;
-    size_t i, parent = 0U;
-    char *directory = xx_str_dup(destination);
-    *stage_path = NULL;
-    if (!directory) return NULL;
-    for (i = 0U; directory[i]; ++i)
-        if (directory[i] == '/' || directory[i] == '\\') parent = i + 1U;
-    directory[parent] = 0;
-    for (attempt = 0U; attempt < 128U; ++attempt) {
-        char suffix[48], *candidate;
-        xx_io_device *output;
-        xx_rt_snprintf(suffix, sizeof(suffix), ".xx_atari_dos2.tmp.%u", attempt);
-        candidate = xx_str_concat(directory, suffix);
-        if (!candidate) break;
-        if (cb_equal(candidate, destination)) {
-            xx_str_free(candidate);
-            continue;
-        }
-        output = xx_io_file_open(candidate, "wbx");
-        if (output) {
-            *stage_path = candidate;
-            xx_str_free(directory);
-            return output;
-        }
-        xx_str_free(candidate);
-    }
-    xx_str_free(directory);
-    return NULL;
+    return xx_archive_stage_file(destination, stage_path, ".xx_atari_dos2.tmp.%u", cb_equal);
 }
 bool xx_atari_dos2_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {

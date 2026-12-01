@@ -4,6 +4,7 @@
  * PF/Pf floating-point images with bounded complete dimension/scale grammar, exact finite float raster in declared endian order and no trailing bytes. Original encoded
  * float raster exported; display conversion and nonfinite values are unsupported. Limit64MiB,4096 components. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/netpbm_pfm/xx_netpbm_pfm.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -67,18 +68,9 @@ static bool texture_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_netpbm_pfm_init(xx_netpbm_pfm *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_NETPBM_PFM, "pfm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_NETPBM_PFM, "pfm")
 xx_netpbm_pfm *xx_netpbm_pfm_create(xx_io_device *d, int64_t at)
-{
-    xx_netpbm_pfm *r = (xx_netpbm_pfm *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_netpbm_pfm_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_netpbm_pfm, r, xx_netpbm_pfm_init, d, at)
 void xx_netpbm_pfm_destroy(xx_netpbm_pfm *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

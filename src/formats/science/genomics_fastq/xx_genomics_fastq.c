@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://www.ncbi.nlm.nih.gov/sra/docs/submitformats/ */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/genomics_fastq/xx_genomics_fastq.h"
 #include "../../common/xx_scientific_text.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -38,18 +39,9 @@ done:
 }
 
 void xx_genomics_fastq_init(xx_genomics_fastq *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GENOMICS_FASTQ, "genomics_fastq");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GENOMICS_FASTQ, "genomics_fastq")
 xx_genomics_fastq *xx_genomics_fastq_create(xx_io_device *d, int64_t b)
-{
-    xx_genomics_fastq *r = (xx_genomics_fastq *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_genomics_fastq_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_genomics_fastq, r, xx_genomics_fastq_init, d, b)
 void xx_genomics_fastq_destroy(xx_genomics_fastq *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

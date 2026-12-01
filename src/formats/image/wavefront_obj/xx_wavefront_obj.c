@@ -4,6 +4,7 @@
  * UTF8 OBJ polygon meshes: complete finite vertex/texture/normal records, positive and relative face references, bounded named groups/material metadata. Freeform curves,
  * continuations, external materials and rendering unsupported. Offset-zero detection only. Limits64MiB input,4096 components; encoded assets are never executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/wavefront_obj/xx_wavefront_obj.h"
 #include "../../common/xx_component_text.h"
 
@@ -112,18 +113,9 @@ static bool model_image_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_wavefront_obj_init(xx_wavefront_obj *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_WAVEFRONT_OBJ, "obj");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_WAVEFRONT_OBJ, "obj")
 xx_wavefront_obj *xx_wavefront_obj_create(xx_io_device *d, int64_t at)
-{
-    xx_wavefront_obj *r = (xx_wavefront_obj *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_wavefront_obj_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_wavefront_obj, r, xx_wavefront_obj_init, d, at)
 void xx_wavefront_obj_destroy(xx_wavefront_obj *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

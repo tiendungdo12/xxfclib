@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * AnaDisk sector stream, independently checked against PCE writer/reader.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/pce_anadisk/xx_pce_anadisk.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -67,11 +68,7 @@ void xx_pce_anadisk_init(xx_pce_anadisk *reader, xx_io_device *device, int64_t b
 }
 
 xx_pce_anadisk *xx_pce_anadisk_create(xx_io_device *device, int64_t base_address)
-{
-    xx_pce_anadisk *reader = (xx_pce_anadisk *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_pce_anadisk_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pce_anadisk, reader, xx_pce_anadisk_init, device, base_address)
 
 void xx_pce_anadisk_destroy(xx_pce_anadisk *reader)
 {

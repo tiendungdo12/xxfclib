@@ -3,6 +3,7 @@
  * Independently implemented from: https://raw.githubusercontent.com/libxmp/libxmp/master/src/loaders/it_load.c,
  * https://raw.githubusercontent.com/libxmp/libxmp/master/src/loaders/it.h Stored encoded components only; no rendering or external-resource access.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/tracker_it/xx_tracker_it.h"
 #include "../../common/xx_binary_cursor.h"
 
@@ -127,18 +128,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_tracker_it_init(xx_tracker_it *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TRACKER_IT, "it");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TRACKER_IT, "it")
 xx_tracker_it *xx_tracker_it_create(xx_io_device *d, int64_t b)
-{
-    xx_tracker_it *r = (xx_tracker_it *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tracker_it_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tracker_it, r, xx_tracker_it_init, d, b)
 void xx_tracker_it_destroy(xx_tracker_it *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

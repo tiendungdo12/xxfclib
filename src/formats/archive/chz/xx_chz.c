@@ -4,6 +4,7 @@
  * Directory components are preserved as escaped bytes in unique flat leaves.
  * Split volumes publish complete prefix members only, never a partial member.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/chz/xx_chz.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -160,22 +161,13 @@ void xx_chz_init(xx_chz *r, xx_io_device *d, int64_t b)
     }
 }
 xx_chz *xx_chz_create(xx_io_device *d, int64_t b)
-{
-    xx_chz *r = (xx_chz *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_chz_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_chz, r, xx_chz_init, d, b)
 void xx_chz_destroy(xx_chz *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_chz_free(xx_chz *r)
-{
-    if (r) {
-        xx_chz_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_chz_destroy)
 bool xx_chz_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     int64_t saved;

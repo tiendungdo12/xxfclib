@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/nintendo_rel/xx_nintendo_rel.h"
 
 #include "xxfclib/data/xx_data.h"
@@ -186,11 +187,7 @@ void xx_nintendo_rel_init(xx_nintendo_rel *reader, xx_io_device *device, int64_t
 }
 
 xx_nintendo_rel *xx_nintendo_rel_create(xx_io_device *device, int64_t base_address)
-{
-    xx_nintendo_rel *reader = (xx_nintendo_rel *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_nintendo_rel_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nintendo_rel, reader, xx_nintendo_rel_init, device, base_address)
 
 void xx_nintendo_rel_destroy(xx_nintendo_rel *reader)
 {

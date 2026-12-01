@@ -5,6 +5,7 @@
  * unique path IDs, object ranges, metadata end and absent external/script/ref-type tables. Exports object bytes; UnityFS, script objects, type trees, dependency
  * resolution and deserialization unsupported.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/unity_serialized/xx_unity_serialized.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -34,11 +35,7 @@ static bool take(Abstractformat *f, uint64_t *at, uint64_t end, void *p, size_t 
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i)
-        if (overlap(at, n, (uint64_t)(s->items[i].offset - f->base_address), (uint64_t)s->items[i].size)) return false;
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    return pm_add_disjoint(f, s, name, at, n, total, 4096);
 }
 static bool cstring(Abstractformat *f, uint64_t *at, uint64_t end, unsigned maximum, bool empty, xx_pd_struct *pd)
 {
@@ -100,18 +97,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_unity_serialized_init(xx_unity_serialized *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_UNITY_SERIALIZED, "assets");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_UNITY_SERIALIZED, "assets")
 xx_unity_serialized *xx_unity_serialized_create(xx_io_device *d, int64_t b)
-{
-    xx_unity_serialized *r = (xx_unity_serialized *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_unity_serialized_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_unity_serialized, r, xx_unity_serialized_init, d, b)
 void xx_unity_serialized_destroy(xx_unity_serialized *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

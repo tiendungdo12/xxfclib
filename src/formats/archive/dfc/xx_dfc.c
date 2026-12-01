@@ -7,6 +7,7 @@
  * Payload extents are contiguous. Method 0 is a complete PKWARE DCL stream;
  * method 1 stores bytes verbatim. Both are checked against the directory CRC.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/dfc/xx_dfc.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "xxfclib/algo/dcl/xx_dcl.h"
@@ -208,21 +209,13 @@ void xx_dfc_init(xx_dfc *archive, xx_io_device *device, int64_t base_address)
     archive->format.unpack_current_archive_record = dfc_unpack;
 }
 xx_dfc *xx_dfc_create(xx_io_device *device, int64_t base_address)
-{
-    xx_dfc *archive = (xx_dfc *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_dfc_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dfc, archive, xx_dfc_init, device, base_address)
 void xx_dfc_destroy(xx_dfc *archive)
 {
     if (archive) xx_format_cleanup_extra_parameters(&archive->format);
 }
 void xx_dfc_free(xx_dfc *archive)
-{
-    if (!archive) return;
-    xx_dfc_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_dfc_destroy)
 bool xx_dfc_check_is_valid(Abstractformat *format, xx_pd_struct *pd)
 {
     return pm_valid(format, pd);

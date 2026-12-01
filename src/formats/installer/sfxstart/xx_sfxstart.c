@@ -24,6 +24,8 @@
  * member is unpacked, and then it is copied in 64 KiB pieces.
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/codepages/xx_codepage.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/installer/sfxstart/xx_sfxstart.h"
@@ -94,35 +96,9 @@ static size_t gb_sfxstart_capacity(void)
     return n > (SIZE_MAX >> 1) ? SIZE_MAX >> 1 : n;
 }
 static ssize_t gb_sfxstart_read(xx_io_device *device, void *buffer, size_t size, size_t capacity)
-{
-    size_t done = 0;
-    if (size > (SIZE_MAX >> 1)) return -1;
-    while (done < size) {
-        size_t take = size - done;
-        ssize_t n;
-        if (take > capacity) take = capacity;
-        n = xx_io_read(device, (uint8_t *)buffer + done, take);
-        if (n < 0 || (size_t)n > take) return -1;
-        if (!n) break;
-        done += (size_t)n;
-    }
-    return (ssize_t)done;
-}
+{ return xx_format_read_chunks(device, buffer, size, capacity); }
 static ssize_t gb_sfxstart_write(xx_io_device *device, const void *buffer, size_t size, size_t capacity)
-{
-    size_t done = 0;
-    if (size > (SIZE_MAX >> 1)) return -1;
-    while (done < size) {
-        size_t take = size - done;
-        ssize_t n;
-        if (take > capacity) take = capacity;
-        n = xx_io_write(device, (const uint8_t *)buffer + done, take);
-        if (n < 0 || (size_t)n > take) return -1;
-        if (!n) break;
-        done += (size_t)n;
-    }
-    return (ssize_t)done;
-}
+{ return xx_format_write_chunks(device, buffer, size, capacity); }
 
 static uint32_t sfs_le16(const uint8_t *bytes)
 {
@@ -814,11 +790,7 @@ void xx_sfxstart_init(xx_sfxstart *archive, xx_io_device *device, int64_t base_a
 }
 
 xx_sfxstart *xx_sfxstart_create(xx_io_device *device, int64_t base_address)
-{
-    xx_sfxstart *archive = (xx_sfxstart *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_sfxstart_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfxstart, archive, xx_sfxstart_init, device, base_address)
 
 void xx_sfxstart_destroy(xx_sfxstart *archive)
 {

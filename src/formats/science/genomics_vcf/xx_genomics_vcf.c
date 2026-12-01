@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://samtools.github.io/hts-specs/VCFv4.3.pdf */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/genomics_vcf/xx_genomics_vcf.h"
 #include "../../common/xx_scientific_text.h"
 static bool vcf_key(memory_blob *b, scientific_text_token v)
@@ -128,18 +129,9 @@ done:
 }
 
 void xx_genomics_vcf_init(xx_genomics_vcf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GENOMICS_VCF, "genomics_vcf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GENOMICS_VCF, "genomics_vcf")
 xx_genomics_vcf *xx_genomics_vcf_create(xx_io_device *d, int64_t b)
-{
-    xx_genomics_vcf *r = (xx_genomics_vcf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_genomics_vcf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_genomics_vcf, r, xx_genomics_vcf_init, d, b)
 void xx_genomics_vcf_destroy(xx_genomics_vcf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

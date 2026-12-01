@@ -1,3 +1,4 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  *
@@ -18,6 +19,7 @@
  * names stay linear.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/audio/fmod_sample_bank/xx_fmod_sample_bank.h"
@@ -558,45 +560,14 @@ static fsb_stream *fsb_parse(Abstractformat *self, bool records, const xx_list_s
 /* ---------------------------------------------------------- lifecycle --- */
 
 void xx_fmod_sample_bank_init(xx_fmod_sample_bank *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_FMOD_SAMPLE_BANK_FILE_TYPE;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-fmod-fsb");
-    xx_format_set_extension(&archive->format, "fsb");
-    archive->format.check_is_valid = xx_fmod_sample_bank_check_is_valid;
-    archive->format.handle_base_info = xx_fmod_sample_bank_handle_base_info;
-    archive->format.get_format_size = xx_fmod_sample_bank_get_format_size;
-    archive->format.get_number_of_archive_records = xx_fmod_sample_bank_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_fmod_sample_bank_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_fmod_sample_bank_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_fmod_sample_bank_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_fmod_sample_bank_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_fmod_sample_bank_free_archive_records_reading;
-    archive->format.destroy = fmod_sample_bank_vtable_destroy;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_FMOD_SAMPLE_BANK_FILE_TYPE,
+    "application/x-fmod-fsb", "fsb", xx_fmod_sample_bank, archive->format.destroy = fmod_sample_bank_vtable_destroy;)
 
 xx_fmod_sample_bank *xx_fmod_sample_bank_create(xx_io_device *device, int64_t base_address)
-{
-    xx_fmod_sample_bank *archive = (xx_fmod_sample_bank *)xx_mem_alloc(sizeof(*archive));
-    if (!archive) return NULL;
-    xx_fmod_sample_bank_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_EARLY_BODY(xx_fmod_sample_bank, archive, xx_fmod_sample_bank_init, device, base_address)
 
 void xx_fmod_sample_bank_destroy(xx_fmod_sample_bank *archive)
-{
-    if (!archive) return;
-    /* Not xx_format_destroy: it dispatches through format.destroy, which is
-     * the wrapper below, and the two would recurse. */
-    if (archive->format.close) archive->format.close(&archive->format);
-    xx_format_cleanup_extra_parameters(&archive->format);
-    archive->number_of_records = 0U;
-}
+XX_ARCHIVE_DESTROY_BODY(archive)
 
 void xx_fmod_sample_bank_free(xx_fmod_sample_bank *archive)
 {
@@ -644,14 +615,12 @@ bool xx_fmod_sample_bank_handle_base_info(Abstractformat *self, xx_pd_struct *pd
 
 int64_t xx_fmod_sample_bank_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0;
-    return self->is_valid ? self->format_size : 0;
+    return xx_archive_size_cached(self, pd, 0, true);
 }
 
 uint64_t xx_fmod_sample_bank_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return self->is_valid ? ((xx_fmod_sample_bank *)self)->number_of_records : 0U;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_fmod_sample_bank *)self)->number_of_records, true)
 }
 
 /* ------------------------------------------------------------- records -- */

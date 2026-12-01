@@ -8,6 +8,7 @@
  * xx_lzh1 decoder accepts exactly that prefix and rejects whole trailing
  * bytes.  All eleven MOLYBALL.DAT outputs matched the reference reader byte-for-byte.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/insa/xx_insa.h"
 #include "xxfclib/algo/lzh/xx_lzh.h"
 #include "../../xx_payload_members.h"
@@ -120,21 +121,13 @@ void xx_insa_init(xx_insa *archive, xx_io_device *device, int64_t base_address)
     archive->format.archive_record_move_to_next = insa_next;
 }
 xx_insa *xx_insa_create(xx_io_device *device, int64_t base_address)
-{
-    xx_insa *archive = (xx_insa *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_insa_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_insa, archive, xx_insa_init, device, base_address)
 void xx_insa_destroy(xx_insa *archive)
 {
     if (archive) xx_format_cleanup_extra_parameters(&archive->format);
 }
 void xx_insa_free(xx_insa *archive)
-{
-    if (!archive) return;
-    xx_insa_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_insa_destroy)
 bool xx_insa_check_is_valid(Abstractformat *format, xx_pd_struct *pd)
 {
     return pm_valid(format, pd);

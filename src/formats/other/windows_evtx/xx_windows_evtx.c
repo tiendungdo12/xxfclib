@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/libyal/libevtx/blob/main/documentation/Windows%20XML%20Event%20Log%20(EVTX).asciidoc */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/windows_evtx/xx_windows_evtx.h"
 #include "../../common/xx_container_codec_helpers.h"
 
@@ -58,18 +59,9 @@ done:
     return ok;
 }
 void xx_windows_evtx_init(xx_windows_evtx *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_WINDOWS_EVTX, "evtx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_WINDOWS_EVTX, "evtx")
 xx_windows_evtx *xx_windows_evtx_create(xx_io_device *d, int64_t b)
-{
-    xx_windows_evtx *r = (xx_windows_evtx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_windows_evtx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_windows_evtx, r, xx_windows_evtx_init, d, b)
 void xx_windows_evtx_destroy(xx_windows_evtx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

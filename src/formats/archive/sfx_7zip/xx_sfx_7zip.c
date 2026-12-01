@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/sfx/xsfx.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/sfx_7zip/xx_sfx_7zip.h"
 #include "../../common/xx_executable_carrier.h"
 #include "../../common/xx_pe_resource_locator.h"
@@ -84,11 +85,7 @@ void xx_sfx_7zip_init(xx_sfx_7zip *r, xx_io_device *d, int64_t b)
     r->format.free_archive_records_reading = sfx7_free_records;
 }
 xx_sfx_7zip *xx_sfx_7zip_create(xx_io_device *d, int64_t b)
-{
-    xx_sfx_7zip *r = (xx_sfx_7zip *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sfx_7zip_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_7zip, r, xx_sfx_7zip_init, d, b)
 void xx_sfx_7zip_destroy(xx_sfx_7zip *r)
 {
     if (!r) return;
@@ -99,12 +96,7 @@ void xx_sfx_7zip_destroy(xx_sfx_7zip *r)
     xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_sfx_7zip_free(xx_sfx_7zip *r)
-{
-    if (r) {
-        xx_sfx_7zip_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_sfx_7zip_destroy)
 bool xx_sfx_7zip_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

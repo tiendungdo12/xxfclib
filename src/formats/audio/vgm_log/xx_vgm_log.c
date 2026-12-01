@@ -6,6 +6,7 @@
  * VGM 1.00-1.60, documented register writes and bounded YM2612 DAC stream controls, waits and raw PCM blocks; validates END, loop boundaries/nonzero declared sample
  * counts and GD3 UTF-16 framing. A zero-duration loop is inactive as in VGMPlay. Unsupported command families rejected.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/vgm_log/xx_vgm_log.h"
 #include "../../common/xx_retro_disk_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -149,18 +150,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_vgm_log_init(xx_vgm_log *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_VGM_LOG, "vgm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_VGM_LOG, "vgm")
 xx_vgm_log *xx_vgm_log_create(xx_io_device *d, int64_t b)
-{
-    xx_vgm_log *r = (xx_vgm_log *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_vgm_log_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_vgm_log, r, xx_vgm_log_init, d, b)
 void xx_vgm_log_destroy(xx_vgm_log *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

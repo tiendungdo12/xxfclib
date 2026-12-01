@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/google/snappy/blob/main/framing_format.txt */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/snappy_framed/xx_snappy_framed.h"
 #include "../../common/xx_container_codec_helpers.h"
 
@@ -53,29 +54,15 @@ done:
     return ok;
 }
 void xx_snappy_framed_init(xx_snappy_framed *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SNAPPY_FRAMED, "sz");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SNAPPY_FRAMED, "sz")
 xx_snappy_framed *xx_snappy_framed_create(xx_io_device *d, int64_t b)
-{
-    xx_snappy_framed *r = (xx_snappy_framed *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_snappy_framed_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_snappy_framed, r, xx_snappy_framed_init, d, b)
 void xx_snappy_framed_destroy(xx_snappy_framed *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_snappy_framed_free(xx_snappy_framed *r)
-{
-    if (r) {
-        xx_snappy_framed_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_snappy_framed_destroy)
 bool xx_snappy_framed_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

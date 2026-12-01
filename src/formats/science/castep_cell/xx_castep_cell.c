@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://docs.ase-lib.org/_modules/ase/io/castep.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/castep_cell/xx_castep_cell.h"
 #include "../../common/xx_scientific_structure.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -62,18 +63,9 @@ done:
 }
 
 void xx_castep_cell_init(xx_castep_cell *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_CASTEP_CELL, "castep_cell");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_CASTEP_CELL, "castep_cell")
 xx_castep_cell *xx_castep_cell_create(xx_io_device *d, int64_t b)
-{
-    xx_castep_cell *r = (xx_castep_cell *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_castep_cell_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_castep_cell, r, xx_castep_cell_init, d, b)
 void xx_castep_cell_destroy(xx_castep_cell *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

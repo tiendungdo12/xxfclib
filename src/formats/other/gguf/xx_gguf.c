@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://github.com/ggml-org/ggml/blob/master/docs/gguf.md */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/gguf/xx_gguf.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_security_framing.h"
@@ -125,18 +126,9 @@ done:
 }
 
 void xx_gguf_init(xx_gguf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GGUF, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GGUF, "bin")
 xx_gguf *xx_gguf_create(xx_io_device *d, int64_t b)
-{
-    xx_gguf *r = (xx_gguf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gguf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gguf, r, xx_gguf_init, d, b)
 void xx_gguf_destroy(xx_gguf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

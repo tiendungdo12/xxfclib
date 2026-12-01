@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/sfx/xsfx.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/sfx_bsn/xx_sfx_bsn.h"
 #include "../../common/xx_sfx_carrier.h"
 
@@ -29,29 +30,15 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return sfx_carrier_parse(f, s, pd) && carrier_members(s, pd);
 }
 void xx_sfx_bsn_init(xx_sfx_bsn *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SFX_BSN, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SFX_BSN, "exe")
 xx_sfx_bsn *xx_sfx_bsn_create(xx_io_device *d, int64_t b)
-{
-    xx_sfx_bsn *r = (xx_sfx_bsn *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sfx_bsn_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_bsn, r, xx_sfx_bsn_init, d, b)
 void xx_sfx_bsn_destroy(xx_sfx_bsn *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_sfx_bsn_free(xx_sfx_bsn *r)
-{
-    if (r) {
-        xx_sfx_bsn_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_sfx_bsn_destroy)
 bool xx_sfx_bsn_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

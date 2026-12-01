@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://www.tensorflow.org/tutorials/load_data/tfrecord */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/tensorflow_tfrecord/xx_tensorflow_tfrecord.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "../../common/xx_scientific_numbers.h"
@@ -65,18 +66,9 @@ done:
 }
 
 void xx_tensorflow_tfrecord_init(xx_tensorflow_tfrecord *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TENSORFLOW_TFRECORD, "tensorflow_tfrecord");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TENSORFLOW_TFRECORD, "tensorflow_tfrecord")
 xx_tensorflow_tfrecord *xx_tensorflow_tfrecord_create(xx_io_device *d, int64_t b)
-{
-    xx_tensorflow_tfrecord *r = (xx_tensorflow_tfrecord *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tensorflow_tfrecord_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tensorflow_tfrecord, r, xx_tensorflow_tfrecord_init, d, b)
 void xx_tensorflow_tfrecord_destroy(xx_tensorflow_tfrecord *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

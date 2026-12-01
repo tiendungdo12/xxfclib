@@ -18,6 +18,8 @@
  * by the input size, and the stop flag is polled once per chunk.
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/formats/document/pjl/xx_pjl.h"
@@ -266,12 +268,7 @@ void xx_pjl_init(xx_pjl *pjl, xx_io_device *dev, int64_t base_address)
 }
 
 xx_pjl *xx_pjl_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_pjl *pjl = (xx_pjl *)xx_mem_alloc(sizeof(*pjl));
-
-    if (pjl) xx_pjl_init(pjl, dev, base_address);
-    return pjl;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pjl, pjl, xx_pjl_init, dev, base_address)
 
 void xx_pjl_destroy(xx_pjl *pjl)
 {
@@ -345,10 +342,7 @@ bool xx_pjl_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_pjl_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 /* ------------------------------------------------------------ accessors -- */

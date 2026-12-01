@@ -36,6 +36,8 @@
  * because the sample streams are not walked.
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/audio/sfpack/xx_sfpack.h"
 #include "../../common/xx_format_options.h"
@@ -57,6 +59,7 @@
 #define XX_SFPACK_FLAG_ENCRYPTED 0x0004U
 /* The codec takes the whole file in memory and the reference refuses anything
  * past 2 GiB outright; this is the reader's own, tighter allocation bound. */
+#include "../../xx_format_small_templates.h"
 #define XX_SFPACK_MAX_INPUT ((int64_t)512 * 1024 * 1024)
 #define XX_SFPACK_PAYLOAD_NAME "soundfont.sf2"
 
@@ -229,11 +232,7 @@ void xx_sfpack_init(xx_sfpack *archive, xx_io_device *device, int64_t base_addre
 }
 
 xx_sfpack *xx_sfpack_create(xx_io_device *device, int64_t base_address)
-{
-    xx_sfpack *archive = (xx_sfpack *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_sfpack_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfpack, archive, xx_sfpack_init, device, base_address)
 
 void xx_sfpack_destroy(xx_sfpack *archive)
 {
@@ -304,18 +303,12 @@ bool xx_sfpack_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_sfpack_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return 0;
-    }
-    return self->is_valid ? self->format_size : 0;
+    return xx_archive_size_cached(self, pd, 0, true);
 }
 
 uint64_t xx_sfpack_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return 0U;
-    }
-    return self->is_valid ? ((xx_sfpack *)self)->number_of_records : 0U;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_sfpack *)self)->number_of_records, true)
 }
 
 /* ------------------------------------------------------------- records -- */
@@ -374,14 +367,7 @@ const xx_archive_record *xx_sfpack_get_current_archive_record(Abstractformat *se
 
 bool xx_sfpack_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) {
-        return false;
-    }
-    /* One rebuilt .sf2 and nothing else; there is no second member. */
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 
 bool xx_sfpack_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)

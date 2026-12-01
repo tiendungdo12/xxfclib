@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://ubjson.org/type-reference/ */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/ubjson/xx_ubjson.h"
 #include "../../common/xx_serialized_value_helpers.h"
 
@@ -130,18 +131,9 @@ done:
 }
 
 void xx_ubjson_init(xx_ubjson *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_UBJSON, "ubj");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_UBJSON, "ubj")
 xx_ubjson *xx_ubjson_create(xx_io_device *d, int64_t b)
-{
-    xx_ubjson *r = (xx_ubjson *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_ubjson_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ubjson, r, xx_ubjson_init, d, b)
 void xx_ubjson_destroy(xx_ubjson *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

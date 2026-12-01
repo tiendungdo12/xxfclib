@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://images.autodesk.com/adsk/files/autocad_2014_pdf_dxf_reference_enu.pdf */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/autocad_dxf/xx_autocad_dxf.h"
 #include "../../common/xx_memory_blob.h"
 
@@ -88,18 +89,9 @@ done:
 }
 
 void xx_autocad_dxf_init(xx_autocad_dxf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AUTOCAD_DXF, "autocad_dxf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AUTOCAD_DXF, "autocad_dxf")
 xx_autocad_dxf *xx_autocad_dxf_create(xx_io_device *d, int64_t b)
-{
-    xx_autocad_dxf *r = (xx_autocad_dxf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_autocad_dxf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_autocad_dxf, r, xx_autocad_dxf_init, d, b)
 void xx_autocad_dxf_destroy(xx_autocad_dxf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

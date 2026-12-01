@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * PCE XDF logical-sector order, checked against original PCE writer/loader.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/pce_xdf/xx_pce_xdf.h"
 #include "../../xx_payload_members.h"
 
@@ -63,11 +64,7 @@ void xx_pce_xdf_init(xx_pce_xdf *reader, xx_io_device *device, int64_t base_addr
 }
 
 xx_pce_xdf *xx_pce_xdf_create(xx_io_device *device, int64_t base_address)
-{
-    xx_pce_xdf *reader = (xx_pce_xdf *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_pce_xdf_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pce_xdf, reader, xx_pce_xdf_init, device, base_address)
 
 void xx_pce_xdf_destroy(xx_pce_xdf *reader)
 {

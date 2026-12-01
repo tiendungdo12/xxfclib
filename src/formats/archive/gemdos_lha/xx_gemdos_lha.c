@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/sfx/xsfx.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/gemdos_lha/xx_gemdos_lha.h"
 #include "../../common/xx_sfx_carrier.h"
 
@@ -55,29 +56,15 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return sfx_carrier_parse(f, s, pd) && carrier_members(s, pd);
 }
 void xx_gemdos_lha_init(xx_gemdos_lha *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GEMDOS_LHA, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GEMDOS_LHA, "exe")
 xx_gemdos_lha *xx_gemdos_lha_create(xx_io_device *d, int64_t b)
-{
-    xx_gemdos_lha *r = (xx_gemdos_lha *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gemdos_lha_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gemdos_lha, r, xx_gemdos_lha_init, d, b)
 void xx_gemdos_lha_destroy(xx_gemdos_lha *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_gemdos_lha_free(xx_gemdos_lha *r)
-{
-    if (r) {
-        xx_gemdos_lha_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_gemdos_lha_destroy)
 bool xx_gemdos_lha_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

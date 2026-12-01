@@ -4,6 +4,7 @@
  * PVR3 both byte orders: byte-aligned channel formats and selected ETC/BC block formats, metadata and encoded mip groups. PVRTC/ASTC/Basis and pixel decoding are not
  * supported.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/pvr/xx_pvr.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -87,18 +88,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_pvr_init(xx_pvr *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_PVR, "pvr");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_PVR, "pvr")
 xx_pvr *xx_pvr_create(xx_io_device *d, int64_t b)
-{
-    xx_pvr *r = (xx_pvr *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_pvr_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pvr, r, xx_pvr_init, d, b)
 void xx_pvr_destroy(xx_pvr *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -6,6 +6,7 @@
  * slot between the first member and the ZIP. Every declared record position
  * must tile the payload, so no arbitrary embedded-byte carving is needed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/sfx_softpaq4/xx_sfx_softpaq4.h"
 #include "../../common/xx_carrier_helpers.h"
 #include "xxfclib/io/xx_io.h"
@@ -229,11 +230,7 @@ void xx_sfx_softpaq4_init(xx_sfx_softpaq4 *archive, xx_io_device *device, int64_
 }
 
 xx_sfx_softpaq4 *xx_sfx_softpaq4_create(xx_io_device *device, int64_t base_address)
-{
-    xx_sfx_softpaq4 *archive = (xx_sfx_softpaq4 *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_sfx_softpaq4_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_softpaq4, archive, xx_sfx_softpaq4_init, device, base_address)
 
 void xx_sfx_softpaq4_destroy(xx_sfx_softpaq4 *archive)
 {

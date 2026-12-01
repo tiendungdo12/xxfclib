@@ -3,6 +3,7 @@
  * Native PYC extent reader. Marshal layouts follow CPython Python/marshal.c
  * (1.5.2, 2.0, 2.7, 3.10, 3.14) and PEP 552. No code is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/pyc/xx_pyc.h"
 #include "xxfclib/memory/xx_memory.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -723,11 +724,7 @@ void xx_pyc_init(xx_pyc *r, xx_io_device *device, int64_t base_address)
     (void)xx_list_init(&r->constants, sizeof(char *), pyc_constant_free);
 }
 xx_pyc *xx_pyc_create(xx_io_device *device, int64_t base_address)
-{
-    xx_pyc *r = (xx_pyc *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_pyc_init(r, device, base_address);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pyc, r, xx_pyc_init, device, base_address)
 void xx_pyc_destroy(xx_pyc *r)
 {
     if (r) {

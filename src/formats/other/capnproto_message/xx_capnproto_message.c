@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://capnproto.org/encoding.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/capnproto_message/xx_capnproto_message.h"
 #include "../../common/xx_serialized_value_helpers.h"
 
@@ -73,18 +74,9 @@ done:
 }
 
 void xx_capnproto_message_init(xx_capnproto_message *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_CAPNPROTO_MESSAGE, "capnp");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_CAPNPROTO_MESSAGE, "capnp")
 xx_capnproto_message *xx_capnproto_message_create(xx_io_device *d, int64_t b)
-{
-    xx_capnproto_message *r = (xx_capnproto_message *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_capnproto_message_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_capnproto_message, r, xx_capnproto_message_init, d, b)
 void xx_capnproto_message_destroy(xx_capnproto_message *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

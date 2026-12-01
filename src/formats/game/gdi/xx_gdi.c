@@ -4,6 +4,7 @@
  * Format evidence: mkdcdisc docs/gd-image.md and src/build_gd.cpp, commit
  * 2b98b0d9480e364e3517355648fbc3b49fb19882. No upstream code copied.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/game/gdi/xx_gdi.h"
 #include "xxfclib/algo/store/xx_store.h"
@@ -238,11 +239,7 @@ void xx_gdi_init(xx_gdi *g, xx_io_device *device, int64_t base)
     g->format.destroy = gdi_destroy_format;
 }
 xx_gdi *xx_gdi_create(xx_io_device *device, int64_t base)
-{
-    xx_gdi *g = (xx_gdi *)xx_mem_alloc(sizeof(*g));
-    if (g) xx_gdi_init(g, device, base);
-    return g;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gdi, g, xx_gdi_init, device, base)
 void xx_gdi_destroy(xx_gdi *g)
 {
     uint32_t i;

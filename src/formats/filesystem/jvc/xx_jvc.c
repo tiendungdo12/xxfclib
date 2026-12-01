@@ -1,3 +1,4 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  *
@@ -16,6 +17,8 @@
  * depth and directory sectors, with a visited map over the volume.
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/filesystem/jvc/xx_jvc.h"
 #include "../../common/xx_format_options.h"
@@ -109,14 +112,7 @@ static uint32_t jvc_be16(const uint8_t *p)
 
 static bool jvc_read_at(xx_io_device *device, int64_t offset, void *buffer, size_t size)
 {
-    size_t done = 0U;
-    if (!device || (!buffer && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) return false;
-    while (done < size) {
-        ssize_t amount = xx_io_read(device, (uint8_t *)buffer + done, size - done);
-        if (amount <= 0 || (size_t)amount > size - done) return false;
-        done += (size_t)amount;
-    }
-    return true;
+    return (buffer || size == 0U) && xx_format_read_exact_abs(device, offset, buffer, size, SIZE_MAX);
 }
 
 static int64_t jvc_lsn_offset(const jvc_stream *s, uint32_t lsn)
@@ -835,44 +831,14 @@ static bool jvc_set_record(const jvc_stream *s, xx_archive_record *record, const
 /* ---------------------------------------------------------- lifecycle --- */
 
 void xx_jvc_init(xx_jvc *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_BIG;
-    archive->format.file_type = XX_JVC_FILE_TYPE;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-coco-jvc-disk");
-    xx_format_set_extension(&archive->format, "jvc");
-    archive->format.check_is_valid = xx_jvc_check_is_valid;
-    archive->format.handle_base_info = xx_jvc_handle_base_info;
-    archive->format.get_format_size = xx_jvc_get_format_size;
-    archive->format.get_number_of_archive_records = xx_jvc_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_jvc_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_jvc_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_jvc_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_jvc_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_jvc_free_archive_records_reading;
-    archive->format.destroy = xx_jvc_vtable_destroy;
-    archive->image_size = -1;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_BIG, XX_JVC_FILE_TYPE,
+    "application/x-coco-jvc-disk", "jvc", xx_jvc, archive->format.destroy = xx_jvc_vtable_destroy; archive->image_size = -1;)
 
 xx_jvc *xx_jvc_create(xx_io_device *device, int64_t base_address)
-{
-    xx_jvc *archive = (xx_jvc *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_jvc_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_jvc, archive, xx_jvc_init, device, base_address)
 
 void xx_jvc_destroy(xx_jvc *archive)
-{
-    if (!archive) return;
-    /* Not xx_format_destroy: it dispatches through format.destroy. */
-    if (archive->format.close) archive->format.close(&archive->format);
-    xx_format_cleanup_extra_parameters(&archive->format);
-    archive->number_of_records = 0U;
-}
+XX_ARCHIVE_DESTROY_BODY(archive)
 
 void xx_jvc_free(xx_jvc *archive)
 {
@@ -922,14 +888,12 @@ bool xx_jvc_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_jvc_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0;
-    return self->is_valid ? self->format_size : 0;
+    return xx_archive_size_cached(self, pd, 0, true);
 }
 
 uint64_t xx_jvc_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return self->is_valid ? ((xx_jvc *)self)->number_of_records : 0U;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_jvc *)self)->number_of_records, true)
 }
 
 /* ------------------------------------------------------------- records -- */

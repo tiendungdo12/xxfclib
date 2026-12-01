@@ -3,6 +3,7 @@
  * Original sector mapping implementation. Layout facts are independently
  * recorded from the public HxC disk layout descriptions; no emulator code.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/hxc_raw_floppy/xx_hxc_raw_floppy.h"
 #include "xxfclib/formats/filesystem/hxc_xml_disk_layout/xx_hxc_xml_disk_layout.h"
 #include "xxfclib/xml/xx_xml.h"
@@ -323,11 +324,7 @@ void xx_hxc_raw_floppy_init(xx_hxc_raw_floppy *r, xx_io_device *d, int64_t b)
     r->format.unpack_current_archive_record = hx_unpack;
 }
 xx_hxc_raw_floppy *xx_hxc_raw_floppy_create(xx_io_device *d, int64_t b)
-{
-    xx_hxc_raw_floppy *r = (xx_hxc_raw_floppy *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_hxc_raw_floppy_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_hxc_raw_floppy, r, xx_hxc_raw_floppy_init, d, b)
 xx_hxc_raw_floppy *xx_hxc_raw_floppy_create_profile(xx_io_device *d, int64_t b, const char *name)
 {
     const xx_hxc_raw_profile *p = xx_hxc_raw_floppy_profile_by_name(name);

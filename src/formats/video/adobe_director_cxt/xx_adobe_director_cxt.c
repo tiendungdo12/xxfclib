@@ -4,6 +4,7 @@
  * Director RIFX/XFIR chunk framing: https://github.com/scummvm/scummvm/blob/master/engines/director/archive.cpp
  * Exposes stored cast and sound chunks without deprotecting them.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/video/adobe_director_cxt/xx_adobe_director_cxt.h"
 #include "../../common/xx_binary_cursor.h"
 #ifndef ADOBE_DIRECTOR_CXT
@@ -60,18 +61,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return true;
 }
 void xx_adobe_director_cxt_init(xx_adobe_director_cxt *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ADOBE_DIRECTOR_CXT, "cxt");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ADOBE_DIRECTOR_CXT, "cxt")
 xx_adobe_director_cxt *xx_adobe_director_cxt_create(xx_io_device *d, int64_t b)
-{
-    xx_adobe_director_cxt *r = (xx_adobe_director_cxt *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_adobe_director_cxt_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_adobe_director_cxt, r, xx_adobe_director_cxt_init, d, b)
 void xx_adobe_director_cxt_destroy(xx_adobe_director_cxt *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

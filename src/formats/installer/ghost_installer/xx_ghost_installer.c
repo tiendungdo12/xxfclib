@@ -56,6 +56,7 @@
  * package silently ending before it.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/codepages/xx_codepage.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -1343,11 +1344,7 @@ void xx_ghost_installer_init(xx_ghost_installer *archive, xx_io_device *device, 
 }
 
 xx_ghost_installer *xx_ghost_installer_create(xx_io_device *device, int64_t base_address)
-{
-    xx_ghost_installer *archive = (xx_ghost_installer *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_ghost_installer_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ghost_installer, archive, xx_ghost_installer_init, device, base_address)
 
 void xx_ghost_installer_destroy(xx_ghost_installer *archive)
 {

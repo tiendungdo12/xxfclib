@@ -3,6 +3,7 @@
  * Reference: https://avro.apache.org/docs/1.12.0/specification/
  * Object Container File metadata and decoded block payloads, no record decode.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/avro_object/xx_avro_object.h"
 #include "xxfclib/json/xx_json.h"
 #include "xxfclib/algo/deflate/xx_deflate.h"
@@ -244,18 +245,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_avro_object_init(xx_avro_object *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AVRO_OBJECT, "avro");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AVRO_OBJECT, "avro")
 xx_avro_object *xx_avro_object_create(xx_io_device *d, int64_t b)
-{
-    xx_avro_object *r = (xx_avro_object *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_avro_object_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_avro_object, r, xx_avro_object_init, d, b)
 void xx_avro_object_destroy(xx_avro_object *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

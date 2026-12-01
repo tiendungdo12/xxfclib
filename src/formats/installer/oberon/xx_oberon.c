@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/oberon/xx_oberon.h"
 #include "../../common/xx_format_options.h"
 #include "xxfclib/algo/mscompress/xx_mscompress.h"
@@ -258,11 +259,7 @@ void xx_oberon_init(xx_oberon *archive, xx_io_device *device, int64_t base)
     archive->format.free_archive_records_reading = xx_oberon_free_archive_records_reading;
 }
 xx_oberon *xx_oberon_create(xx_io_device *device, int64_t base)
-{
-    xx_oberon *archive = (xx_oberon *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_oberon_init(archive, device, base);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_oberon, archive, xx_oberon_init, device, base)
 void xx_oberon_destroy(xx_oberon *archive)
 {
     if (archive) xx_format_cleanup_extra_parameters(&archive->format);

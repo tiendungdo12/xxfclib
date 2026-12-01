@@ -3,6 +3,7 @@
  * Layout reference: https://docs.espressif.com/projects/esptool/en/latest/esp32/advanced-topics/firmware-image-format.html
  * ESP32 chip ID 0 with no appended SHA digest; verifies segment XOR checksum. No flash or firmware execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/firmware/espressif_image/xx_espressif_image.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -53,18 +54,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_espressif_image_init(xx_espressif_image *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ESPRESSIF_IMAGE, "espressif_image");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ESPRESSIF_IMAGE, "espressif_image")
 xx_espressif_image *xx_espressif_image_create(xx_io_device *d, int64_t b)
-{
-    xx_espressif_image *r = (xx_espressif_image *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_espressif_image_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_espressif_image, r, xx_espressif_image_init, d, b)
 void xx_espressif_image_destroy(xx_espressif_image *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

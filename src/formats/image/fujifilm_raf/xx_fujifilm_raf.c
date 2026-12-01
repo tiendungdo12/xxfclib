@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://raw.githubusercontent.com/Exiv2/exiv2/main/src/rafimage.cpp */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/fujifilm_raf/xx_fujifilm_raf.h"
 #include "../../common/xx_binary_records.h"
 
@@ -55,18 +56,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_fujifilm_raf_init(xx_fujifilm_raf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_FUJIFILM_RAF, "fujifilm_raf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_FUJIFILM_RAF, "fujifilm_raf")
 xx_fujifilm_raf *xx_fujifilm_raf_create(xx_io_device *d, int64_t b)
-{
-    xx_fujifilm_raf *r = (xx_fujifilm_raf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_fujifilm_raf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_fujifilm_raf, r, xx_fujifilm_raf_init, d, b)
 void xx_fujifilm_raf_destroy(xx_fujifilm_raf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

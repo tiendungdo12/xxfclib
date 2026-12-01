@@ -1,6 +1,7 @@
 /* Copyright (c) 2026 hors<horsicq@gmail.com> */
 
 /* SPDX-License-Identifier: MIT. Original validated components; no playback/emulation. */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/yaze_ydsk/xx_yaze_ydsk.h"
 #include "../../common/xx_disk_music_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -34,18 +35,9 @@ done:
     return ok;
 }
 void xx_yaze_ydsk_init(xx_yaze_ydsk *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_YAZE_YDSK, "yaze_ydsk");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_YAZE_YDSK, "yaze_ydsk")
 xx_yaze_ydsk *xx_yaze_ydsk_create(xx_io_device *d, int64_t b)
-{
-    xx_yaze_ydsk *r = (xx_yaze_ydsk *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_yaze_ydsk_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_yaze_ydsk, r, xx_yaze_ydsk_init, d, b)
 void xx_yaze_ydsk_destroy(xx_yaze_ydsk *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

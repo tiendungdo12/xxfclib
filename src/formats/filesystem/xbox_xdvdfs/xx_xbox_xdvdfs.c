@@ -4,6 +4,7 @@
  * XDVDFS descriptor at sector32, flat root directory with up to1024 stored files. Validates both descriptor signatures, child offsets/cycles, directory-record extents
  * and disjoint file data. Exports files with numeric names; nested directories, full-disc security sectors and ISO hybrids unsupported.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/xbox_xdvdfs/xx_xbox_xdvdfs.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -22,11 +23,7 @@ static bool stop(xx_pd_struct *pd)
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i)
-        if (overlap(at, n, (uint64_t)(s->items[i].offset - f->base_address), (uint64_t)s->items[i].size)) return false;
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    return pm_add_disjoint(f, s, name, at, n, total, 4096);
 }
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 {
@@ -79,18 +76,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_xbox_xdvdfs_init(xx_xbox_xdvdfs *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_XBOX_XDVDFS, "iso");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_XBOX_XDVDFS, "iso")
 xx_xbox_xdvdfs *xx_xbox_xdvdfs_create(xx_io_device *d, int64_t b)
-{
-    xx_xbox_xdvdfs *r = (xx_xbox_xdvdfs *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_xbox_xdvdfs_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_xbox_xdvdfs, r, xx_xbox_xdvdfs_init, d, b)
 void xx_xbox_xdvdfs_destroy(xx_xbox_xdvdfs *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

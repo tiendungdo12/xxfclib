@@ -4,6 +4,7 @@
  * Reference: https://vice-emu.sourceforge.io/vice_17.html#SEC382
  * No payload execution, machine restoration or synthesized audio.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/commodore_pc64/xx_commodore_pc64.h"
 #include "../../common/xx_retro_tape_components.h"
 static bool read_components(Abstractformat *f, pm_stream *s, retro_tape_blob *b)
@@ -30,18 +31,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return ok;
 }
 void xx_commodore_pc64_init(xx_commodore_pc64 *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_COMMODORE_PC64, "commodore_pc64");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_COMMODORE_PC64, "commodore_pc64")
 xx_commodore_pc64 *xx_commodore_pc64_create(xx_io_device *d, int64_t b)
-{
-    xx_commodore_pc64 *r = (xx_commodore_pc64 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_commodore_pc64_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_commodore_pc64, r, xx_commodore_pc64_init, d, b)
 void xx_commodore_pc64_destroy(xx_commodore_pc64 *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

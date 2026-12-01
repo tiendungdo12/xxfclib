@@ -7,6 +7,7 @@
  * or structurally verified recovery of customized member metadata.
  * PFX 2.1P has a separate exact-body, single-member structural path.
  * No executable bytes are run. */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/larc_pfx/xx_larc_pfx.h"
 #include "xxfclib/data/xx_data.h"
 #include "../lha/xx_lha_legacy_native.h"
@@ -1152,22 +1153,13 @@ void xx_larc_pfx_init(xx_larc_pfx *r, xx_io_device *d, int64_t base)
     }
 }
 xx_larc_pfx *xx_larc_pfx_create(xx_io_device *d, int64_t base)
-{
-    xx_larc_pfx *r = (xx_larc_pfx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_larc_pfx_init(r, d, base);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_larc_pfx, r, xx_larc_pfx_init, d, base)
 void xx_larc_pfx_destroy(xx_larc_pfx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_larc_pfx_free(xx_larc_pfx *r)
-{
-    if (r) {
-        xx_larc_pfx_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_larc_pfx_destroy)
 bool xx_larc_pfx_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

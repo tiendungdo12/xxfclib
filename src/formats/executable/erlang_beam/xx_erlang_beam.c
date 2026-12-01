@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://raw.githubusercontent.com/erlang/otp/master/lib/stdlib/src/beam_lib.erl */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/erlang_beam/xx_erlang_beam.h"
 #include "../../common/xx_numeric_values.h"
 
@@ -106,18 +107,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_erlang_beam_init(xx_erlang_beam *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ERLANG_BEAM, "erlang_beam");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ERLANG_BEAM, "erlang_beam")
 xx_erlang_beam *xx_erlang_beam_create(xx_io_device *d, int64_t b)
-{
-    xx_erlang_beam *r = (xx_erlang_beam *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_erlang_beam_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_erlang_beam, r, xx_erlang_beam_init, d, b)
 void xx_erlang_beam_destroy(xx_erlang_beam *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/archives/xesparchive.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/esp_archive/xx_esp_archive.h"
 #include "../../common/xx_sfx_carrier.h"
 
@@ -181,29 +182,15 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return sfx_carrier_parse(f, s, pd) && true;
 }
 void xx_esp_archive_init(xx_esp_archive *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ESP_ARCHIVE, "esp");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ESP_ARCHIVE, "esp")
 xx_esp_archive *xx_esp_archive_create(xx_io_device *d, int64_t b)
-{
-    xx_esp_archive *r = (xx_esp_archive *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_esp_archive_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_esp_archive, r, xx_esp_archive_init, d, b)
 void xx_esp_archive_destroy(xx_esp_archive *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_esp_archive_free(xx_esp_archive *r)
-{
-    if (r) {
-        xx_esp_archive_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_esp_archive_destroy)
 bool xx_esp_archive_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

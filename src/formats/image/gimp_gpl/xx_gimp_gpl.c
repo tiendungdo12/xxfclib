@@ -5,6 +5,7 @@
  * GIMP GPL UTF8 named RGB8 palettes: complete header, optional columns and exact bounded color rows. Original descriptor and color records exported; rendering
  * unsupported. Bounded32MiB input storage and4096 exported components.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/gimp_gpl/xx_gimp_gpl.h"
 #include "../../common/xx_component_text.h"
 
@@ -75,18 +76,9 @@ static bool graphics_text_parse(Abstractformat *f, pm_stream *s, const uint8_t *
 }
 
 void xx_gimp_gpl_init(xx_gimp_gpl *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_GIMP_GPL, "gpl");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_GIMP_GPL, "gpl")
 xx_gimp_gpl *xx_gimp_gpl_create(xx_io_device *d, int64_t at)
-{
-    xx_gimp_gpl *r = (xx_gimp_gpl *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gimp_gpl_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gimp_gpl, r, xx_gimp_gpl_init, d, at)
 void xx_gimp_gpl_destroy(xx_gimp_gpl *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

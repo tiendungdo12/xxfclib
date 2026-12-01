@@ -5,6 +5,7 @@
  * IRIDAS CUBE LUT: complete finite1D/3D color tables, exact declared sample count, ordered finite domains and bounded quoted title. Original header/table exported; LUT
  * application unsupported. Bounded32MiB input storage and4096 exported components.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/iridas_cube_lut/xx_iridas_cube_lut.h"
 #include "../../common/xx_component_text.h"
 
@@ -78,18 +79,9 @@ static bool graphics_text_parse(Abstractformat *f, pm_stream *s, const uint8_t *
 }
 
 void xx_iridas_cube_lut_init(xx_iridas_cube_lut *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_IRIDAS_CUBE_LUT, "cube");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_IRIDAS_CUBE_LUT, "cube")
 xx_iridas_cube_lut *xx_iridas_cube_lut_create(xx_io_device *d, int64_t at)
-{
-    xx_iridas_cube_lut *r = (xx_iridas_cube_lut *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_iridas_cube_lut_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_iridas_cube_lut, r, xx_iridas_cube_lut_init, d, at)
 void xx_iridas_cube_lut_destroy(xx_iridas_cube_lut *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -3,6 +3,7 @@
  * Framing was corroborated on an actual archive through U3 and unchanged
  * Mark Adler blast. Unknown header words are not checksum authority.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/dh/xx_dh.h"
 #include "../../common/xx_bounded_archive_reader.h"
 #include "../../common/xx_format_options.h"
@@ -196,22 +197,13 @@ void xx_dh_init(xx_dh *a, xx_io_device *device, int64_t base)
     a->archive_end = -1;
 }
 xx_dh *xx_dh_create(xx_io_device *device, int64_t base)
-{
-    xx_dh *a = (xx_dh *)xx_mem_alloc(sizeof(*a));
-    if (a) xx_dh_init(a, device, base);
-    return a;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dh, a, xx_dh_init, device, base)
 void xx_dh_destroy(xx_dh *a)
 {
     if (a) xx_format_cleanup_extra_parameters(&a->format);
 }
 void xx_dh_free(xx_dh *a)
-{
-    if (a) {
-        xx_dh_destroy(a);
-        xx_mem_free(a);
-    }
-}
+XX_ARCHIVE_FREE_BODY(a, xx_dh_destroy)
 bool xx_dh_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     dh_info info;

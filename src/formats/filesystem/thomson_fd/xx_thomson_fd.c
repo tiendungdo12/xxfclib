@@ -3,6 +3,7 @@
  * Native Thomson FD side-sequential reader. Greaseweazle is used only as an
  * independent fixture producer; no code is imported from it.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/thomson_fd/xx_thomson_fd.h"
 #include "../../xx_payload_members.h"
 
@@ -65,11 +66,7 @@ void xx_thomson_fd_init(xx_thomson_fd *reader, xx_io_device *device, int64_t bas
 }
 
 xx_thomson_fd *xx_thomson_fd_create(xx_io_device *device, int64_t base_address)
-{
-    xx_thomson_fd *reader = (xx_thomson_fd *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_thomson_fd_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_thomson_fd, reader, xx_thomson_fd_init, device, base_address)
 
 void xx_thomson_fd_init_hxc(xx_thomson_fd *reader, xx_io_device *device, int64_t base_address)
 {

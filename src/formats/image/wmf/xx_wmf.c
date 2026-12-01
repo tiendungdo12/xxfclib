@@ -3,6 +3,7 @@
  * Independently implemented from: https://download.microsoft.com/download/0/B/E/0BE8BDD7-E5E8-422A-ABFD-4342ED7AD886/WindowsMetafileFormat%28wmf%29Specification.pdf
  * Stored encoded components only; no rendering or external-resource access.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/wmf/xx_wmf.h"
 #include "../../common/xx_binary_cursor.h"
 
@@ -102,18 +103,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_wmf_init(xx_wmf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_WMF, "wmf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_WMF, "wmf")
 xx_wmf *xx_wmf_create(xx_io_device *d, int64_t b)
-{
-    xx_wmf *r = (xx_wmf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_wmf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_wmf, r, xx_wmf_init, d, b)
 void xx_wmf_destroy(xx_wmf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

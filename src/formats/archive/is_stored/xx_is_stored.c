@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Atari XOR-A9 wrapper. Grammar: XArchive/core/xlegacystorearchive.cpp:2382.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/is_stored/xx_is_stored.h"
 #include "../../xx_payload_members.h"
 #include "xx_is_stored_positional.h"
@@ -43,22 +44,13 @@ void xx_is_stored_init(xx_is_stored *r, xx_io_device *d, int64_t b)
     }
 }
 xx_is_stored *xx_is_stored_create(xx_io_device *d, int64_t b)
-{
-    xx_is_stored *r = (xx_is_stored *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_is_stored_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_is_stored, r, xx_is_stored_init, d, b)
 void xx_is_stored_destroy(xx_is_stored *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_is_stored_free(xx_is_stored *r)
-{
-    if (r) {
-        xx_is_stored_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_is_stored_destroy)
 bool xx_is_stored_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     int64_t saved;

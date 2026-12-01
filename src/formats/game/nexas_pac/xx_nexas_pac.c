@@ -7,6 +7,7 @@
  * https://github.com/morkt/GARbro/blob/master/ArcFormats/LzssStream.cs
  * No upstream implementation is incorporated.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/game/nexas_pac/xx_nexas_pac.h"
 #include "xxfclib/algo/store/xx_store.h"
@@ -341,11 +342,7 @@ void xx_nexas_pac_init(xx_nexas_pac *archive, xx_io_device *device, int64_t base
     archive->format.free_archive_records_reading = xx_nexas_pac_free_archive_records_reading;
 }
 xx_nexas_pac *xx_nexas_pac_create(xx_io_device *device, int64_t base)
-{
-    xx_nexas_pac *archive = (xx_nexas_pac *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_nexas_pac_init(archive, device, base);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nexas_pac, archive, xx_nexas_pac_init, device, base)
 void xx_nexas_pac_destroy(xx_nexas_pac *archive)
 {
     if (archive) xx_format_cleanup_extra_parameters(&archive->format);

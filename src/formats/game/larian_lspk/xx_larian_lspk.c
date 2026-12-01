@@ -4,6 +4,8 @@
  * LSPK version10 single-part archives with uncompressed file table and stored members. Checks optional CRC32. Solid, multi-part, compressed members and later LZ4-index
  * package versions rejected.
  */
+#include "../../xx_format_small_templates.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/larian_lspk/xx_larian_lspk.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "../../xx_payload_members.h"
@@ -20,24 +22,11 @@ static bool span(uint64_t at, uint64_t n, uint64_t total)
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i) {
-        uint64_t a = (uint64_t)(s->items[i].offset - f->base_address), b = (uint64_t)s->items[i].size;
-        if (n && b && at < a + b && a < at + n) return false;
-    }
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    XX_FORMAT_EMIT_DISJOINT_BODY(f, s, name, at, n, total)
 }
 static XXFC_MAYBE_UNUSED bool zname(Abstractformat *f, uint64_t at, uint64_t end)
 {
-    uint8_t c;
-    uint64_t i;
-    if (at >= end || end > (uint64_t)pm_available(f)) return false;
-    for (i = 0; i < 4096 && at + i < end; ++i) {
-        if (!pm_read(f, (int64_t)(at + i), &c, 1)) return false;
-        if (!c) return i != 0;
-    }
-    return false;
+    XX_FORMAT_ZNAME_NONEMPTY_BODY(f, at, end)
 }
 static XXFC_MAYBE_UNUSED uint16_t crc16(const uint8_t *p, size_t n)
 {
@@ -82,18 +71,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_larian_lspk_init(xx_larian_lspk *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_LARIAN_LSPK, "pak");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_LARIAN_LSPK, "pak")
 xx_larian_lspk *xx_larian_lspk_create(xx_io_device *d, int64_t b)
-{
-    xx_larian_lspk *r = (xx_larian_lspk *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_larian_lspk_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_larian_lspk, r, xx_larian_lspk_init, d, b)
 void xx_larian_lspk_destroy(xx_larian_lspk *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

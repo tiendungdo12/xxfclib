@@ -8,6 +8,7 @@
  * carrier scans do not find it. The ZIP's members are listed and unpacked
  * through the ZIP reader; nothing runs. Bounded carrier parser.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/squirrel/xx_squirrel.h"
 #include "../../common/xx_executable_carrier.h"
 #include "../../common/xx_pe_resource_locator.h"
@@ -294,11 +295,7 @@ void xx_squirrel_init(xx_squirrel *r, xx_io_device *d, int64_t b)
     r->format.free_archive_records_reading = sq_free_records;
 }
 xx_squirrel *xx_squirrel_create(xx_io_device *d, int64_t b)
-{
-    xx_squirrel *r = (xx_squirrel *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_squirrel_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_squirrel, r, xx_squirrel_init, d, b)
 void xx_squirrel_destroy(xx_squirrel *r)
 {
     if (!r) return;

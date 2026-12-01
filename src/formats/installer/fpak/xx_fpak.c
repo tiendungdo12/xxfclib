@@ -53,6 +53,8 @@
  * the decode having stopped by running out of input rather than desyncing.
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/installer/fpak/xx_fpak.h"
 #include "../../common/xx_format_options.h"
@@ -829,12 +831,7 @@ void xx_fpak_init(xx_fpak *archive, xx_io_device *device, int64_t base_address)
 }
 
 xx_fpak *xx_fpak_create(xx_io_device *device, int64_t base_address)
-{
-    xx_fpak *archive = (xx_fpak *)xx_mem_alloc(sizeof(*archive));
-
-    if (archive) xx_fpak_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_fpak, archive, xx_fpak_init, device, base_address)
 
 void xx_fpak_destroy(xx_fpak *archive)
 {
@@ -940,18 +937,12 @@ bool xx_fpak_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_fpak_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return 0;
-    }
-    return self->is_valid ? self->format_size : 0;
+    return xx_archive_size_cached(self, pd, 0, true);
 }
 
 uint64_t xx_fpak_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return 0U;
-    }
-    return self->is_valid ? ((xx_fpak *)self)->number_of_records : 0U;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_fpak *)self)->number_of_records, true)
 }
 
 /* ------------------------------------------------------------- records -- */

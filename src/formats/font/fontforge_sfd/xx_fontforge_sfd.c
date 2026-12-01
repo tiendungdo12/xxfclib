@@ -6,6 +6,7 @@
  * spline/character/font terminators. Fore opens each legacy outline; one immediate optional SplineSet token is accepted. Original descriptor and glyph programs exported;
  * bitmap/layer/reference/kerning/lookup extensions declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/font/fontforge_sfd/xx_fontforge_sfd.h"
 #include "../../common/xx_component_text.h"
 
@@ -151,18 +152,9 @@ done:
 }
 
 void xx_fontforge_sfd_init(xx_fontforge_sfd *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_FONTFORGE_SFD, "sfd");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_FONTFORGE_SFD, "sfd")
 xx_fontforge_sfd *xx_fontforge_sfd_create(xx_io_device *d, int64_t at)
-{
-    xx_fontforge_sfd *r = (xx_fontforge_sfd *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_fontforge_sfd_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_fontforge_sfd, r, xx_fontforge_sfd_init, d, at)
 void xx_fontforge_sfd_destroy(xx_fontforge_sfd *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

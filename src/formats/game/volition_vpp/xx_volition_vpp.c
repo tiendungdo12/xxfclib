@@ -3,6 +3,7 @@
  * Layout reference: https://github.com/gibbed/Gibbed.Volition/blob/master/projects/Gibbed.Volition.FileFormats/PackageFileV3.cs
  * Independent bounded parser; borrowed source device; safe numbered outputs.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/volition_vpp/xx_volition_vpp.h"
 #include "../../common/xx_carrier_helpers.h"
 
@@ -54,18 +55,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return carrier_parse(f, s, pd) && carrier_members(s, pd);
 }
 void xx_volition_vpp_init(xx_volition_vpp *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_VOLITION_VPP, "vpp");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_VOLITION_VPP, "vpp")
 xx_volition_vpp *xx_volition_vpp_create(xx_io_device *d, int64_t b)
-{
-    xx_volition_vpp *r = (xx_volition_vpp *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_volition_vpp_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_volition_vpp, r, xx_volition_vpp_init, d, b)
 void xx_volition_vpp_destroy(xx_volition_vpp *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

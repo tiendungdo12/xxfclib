@@ -19,6 +19,9 @@
  * is refused before anything is allocated.
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_archive_name_policy.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/installer/sfx_warpin_package/xx_sfx_warpin_package.h"
 #include "../../common/xx_format_options.h"
@@ -88,6 +91,7 @@
 #define WPI_POLL_MASK 0x3FFU
 /* A package whose offsets count from an enclosing file sits behind at least
  * that file's DOS header. */
+#include "../../xx_format_name_hash.h"
 #define WPI_MIN_STUB 64
 
 typedef struct wpi_layout_s {
@@ -149,35 +153,9 @@ static size_t gb_sfx_warpin_package_capacity(void)
     return n > (SIZE_MAX >> 1) ? SIZE_MAX >> 1 : n;
 }
 static ssize_t gb_sfx_warpin_package_read(xx_io_device *device, void *buffer, size_t size, size_t capacity)
-{
-    size_t done = 0;
-    if (size > (SIZE_MAX >> 1)) return -1;
-    while (done < size) {
-        size_t take = size - done;
-        ssize_t n;
-        if (take > capacity) take = capacity;
-        n = xx_io_read(device, (uint8_t *)buffer + done, take);
-        if (n < 0 || (size_t)n > take) return -1;
-        if (!n) break;
-        done += (size_t)n;
-    }
-    return (ssize_t)done;
-}
+{ return xx_format_read_chunks(device, buffer, size, capacity); }
 static ssize_t gb_sfx_warpin_package_write(xx_io_device *device, const void *buffer, size_t size, size_t capacity)
-{
-    size_t done = 0;
-    if (size > (SIZE_MAX >> 1)) return -1;
-    while (done < size) {
-        size_t take = size - done;
-        ssize_t n;
-        if (take > capacity) take = capacity;
-        n = xx_io_write(device, (const uint8_t *)buffer + done, take);
-        if (n < 0 || (size_t)n > take) return -1;
-        if (!n) break;
-        done += (size_t)n;
-    }
-    return (ssize_t)done;
-}
+{ return xx_format_write_chunks(device, buffer, size, capacity); }
 
 static uint32_t wpi_le16(const uint8_t *bytes)
 {
@@ -274,15 +252,7 @@ static size_t wpi_convert_name(const uint8_t *raw, size_t length, char *out)
  * between different names only renames a member needlessly. */
 static uint64_t wpi_name_hash(const char *name, size_t length)
 {
-    uint64_t hash = UINT64_C(0xcbf29ce484222325);
-    size_t index;
-    for (index = 0U; index < length; ++index) {
-        uint8_t c = (uint8_t)name[index];
-        if (c >= (uint8_t)'A' && c <= (uint8_t)'Z') c = (uint8_t)(c - (uint8_t)'A' + (uint8_t)'a');
-        hash ^= (uint64_t)c;
-        hash *= UINT64_C(0x100000001b3);
-    }
-    return hash;
+    return xx_format_name_hash_ascii(name, length);
 }
 
 /* Insert "%_<index>" before the extension of the last component (or append
@@ -318,23 +288,7 @@ static void wpi_insert_suffix(char *name, size_t length, uint32_t index)
  * ignored. */
 static bool wpi_reserved_component(const char *segment, size_t length)
 {
-    static const char *const devices[] = {"CON", "PRN", "AUX", "NUL", "CLOCK$", "CONIN$", "CONOUT$"};
-    char stem[8];
-    size_t stem_length = 0U, index;
-    while (stem_length < length && segment[stem_length] != '.') ++stem_length;
-    while (stem_length != 0U && segment[stem_length - 1U] == ' ') --stem_length;
-    if (stem_length < 3U || stem_length > sizeof(stem) - 1U) return false;
-    for (index = 0U; index < stem_length; ++index) {
-        char c = segment[index];
-        stem[index] = (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : c;
-    }
-    stem[stem_length] = 0;
-    if (stem_length == 4U && stem[3] >= '0' && stem[3] <= '9' &&
-        ((stem[0] == 'C' && stem[1] == 'O' && stem[2] == 'M') || (stem[0] == 'L' && stem[1] == 'P' && stem[2] == 'T')))
-        return true;
-    for (index = 0U; index < sizeof(devices) / sizeof(devices[0]); ++index)
-        if (xx_str_len(devices[index]) == stem_length && xx_rt_memcmp(stem, devices[index], stem_length) == 0) return true;
-    return false;
+    return xx_archive_reserved_component_legacy(segment, length);
 }
 
 /* Refuse absolute paths, drive letters and streams (any ':'), empty
@@ -721,33 +675,11 @@ static bool wpi_extract(Abstractformat *format, const wpi_stream *stream, size_t
 /* ---- public API -------------------------------------------------------- */
 
 void xx_sfx_warpin_package_init(xx_sfx_warpin_package *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_SFX_WARPIN_PACKAGE_FILE_TYPE;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-warpin");
-    xx_format_set_extension(&archive->format, "wpi");
-    archive->format.check_is_valid = xx_sfx_warpin_package_check_is_valid;
-    archive->format.handle_base_info = xx_sfx_warpin_package_handle_base_info;
-    archive->format.get_format_size = xx_sfx_warpin_package_get_format_size;
-    archive->format.get_number_of_archive_records = xx_sfx_warpin_package_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_sfx_warpin_package_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_sfx_warpin_package_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_sfx_warpin_package_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_sfx_warpin_package_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_sfx_warpin_package_free_archive_records_reading;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_SFX_WARPIN_PACKAGE_FILE_TYPE,
+    "application/x-warpin", "wpi", xx_sfx_warpin_package, )
 
 xx_sfx_warpin_package *xx_sfx_warpin_package_create(xx_io_device *device, int64_t base_address)
-{
-    xx_sfx_warpin_package *archive = (xx_sfx_warpin_package *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_sfx_warpin_package_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_warpin_package, archive, xx_sfx_warpin_package_init, device, base_address)
 
 void xx_sfx_warpin_package_destroy(xx_sfx_warpin_package *archive)
 {

@@ -14,6 +14,7 @@
  * continuation followed by data.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/ppd/xx_ppd.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -275,11 +276,7 @@ void xx_ppd_init(xx_ppd *archive, xx_io_device *device, int64_t base_address)
 }
 
 xx_ppd *xx_ppd_create(xx_io_device *device, int64_t base_address)
-{
-    xx_ppd *archive = (xx_ppd *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_ppd_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ppd, archive, xx_ppd_init, device, base_address)
 
 void xx_ppd_destroy(xx_ppd *archive)
 {

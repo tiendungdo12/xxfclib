@@ -8,6 +8,8 @@
  * that has not already been bounded.
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/firmware/srec/xx_srec.h"
 #include "../../common/xx_format_options.h"
@@ -81,6 +83,7 @@
 #define XX_SRECFMT_MAX_CTRL_Z_TAIL 4096
 
 /** Buffered forward line reader over a device. */
+#include "../../xx_format_small_templates.h"
 typedef struct xx_srecfmt_lines_s {
     xx_io_device *device;
     int64_t position; /**< Device offset just past the buffered bytes. */
@@ -834,37 +837,11 @@ static bool xx_srecfmt_populate_record(Abstractformat *self, xx_archive_record *
 /* ------------------------------------------------------------------ */
 
 void xx_srec_init(xx_srec *archive, xx_io_device *dev, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, dev, base_address);
-    /* The addresses inside the text are big endian by convention; the file
-     * itself has no binary byte order. */
-    archive->format.endian = XX_ENDIAN_BIG;
-    archive->format.file_type = XX_SREC_FILE_TYPE;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-srec");
-    xx_format_set_extension(&archive->format, "srec");
-    archive->format.check_is_valid = xx_srec_check_is_valid;
-    archive->format.handle_base_info = xx_srec_handle_base_info;
-    archive->format.get_format_size = xx_srec_get_format_size;
-    archive->format.get_number_of_archive_records = xx_srec_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_srec_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_srec_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_srec_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_srec_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_srec_free_archive_records_reading;
-    archive->format.destroy = xx_srecfmt_vtable_destroy;
-    archive->stream_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(archive, dev, base_address, XX_ENDIAN_BIG, XX_SREC_FILE_TYPE,
+    "application/x-srec", "srec", xx_srec, archive->format.destroy = xx_srecfmt_vtable_destroy; archive->stream_end = -1;)
 
 xx_srec *xx_srec_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_srec *archive = (xx_srec *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_srec_init(archive, dev, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_srec, archive, xx_srec_init, dev, base_address)
 
 static void xx_srecfmt_release_internal(xx_srec *archive)
 {
@@ -985,10 +962,7 @@ bool xx_srec_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_srec_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_srec_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
@@ -1063,14 +1037,7 @@ const xx_archive_record *xx_srec_get_current_archive_record(Abstractformat *self
 
 bool xx_srec_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) {
-        return false;
-    }
-    /* The reassembled image is the only record. */
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 
 bool xx_srec_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)

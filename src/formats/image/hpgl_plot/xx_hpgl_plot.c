@@ -6,6 +6,7 @@
  * operand counts and finite bounded geometry. Requires at least one drawing with selected pen. Original vector commands exported; replay/rendering, PCL carriers and all
  * other commands declined. Primary original unavailable; independent wire controls only. Bounded32MiB input storage and4096 exported components.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/hpgl_plot/xx_hpgl_plot.h"
 #include "../../common/xx_component_text.h"
 
@@ -130,18 +131,9 @@ static bool graphics_text_parse(Abstractformat *f, pm_stream *s, const uint8_t *
 }
 
 void xx_hpgl_plot_init(xx_hpgl_plot *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_HPGL_PLOT, "hpgl");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_HPGL_PLOT, "hpgl")
 xx_hpgl_plot *xx_hpgl_plot_create(xx_io_device *d, int64_t at)
-{
-    xx_hpgl_plot *r = (xx_hpgl_plot *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_hpgl_plot_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_hpgl_plot, r, xx_hpgl_plot_init, d, at)
 void xx_hpgl_plot_destroy(xx_hpgl_plot *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

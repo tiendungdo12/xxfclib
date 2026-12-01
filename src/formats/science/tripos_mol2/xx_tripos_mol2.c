@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/openbabel/openbabel/blob/master/src/formats/mol2format.cpp */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/tripos_mol2/xx_tripos_mol2.h"
 #include "../../common/xx_molecular_text.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -76,18 +77,9 @@ done:
 }
 
 void xx_tripos_mol2_init(xx_tripos_mol2 *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TRIPOS_MOL2, "tripos_mol2");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TRIPOS_MOL2, "tripos_mol2")
 xx_tripos_mol2 *xx_tripos_mol2_create(xx_io_device *d, int64_t b)
-{
-    xx_tripos_mol2 *r = (xx_tripos_mol2 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tripos_mol2_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tripos_mol2, r, xx_tripos_mol2_init, d, b)
 void xx_tripos_mol2_destroy(xx_tripos_mol2 *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

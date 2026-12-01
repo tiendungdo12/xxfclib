@@ -5,6 +5,7 @@
 /* Layout: https://github.com/hatari/hatari/blob/main/src/floppies/msa.c
  * MSA 1-36 sectors per track, one/two sides, tracks 0-85; validates and decompresses exact E5 RLE tracks; exports decoded track bytes.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/atari_st_msa/xx_atari_st_msa.h"
 #include "../../common/xx_retro_disk_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -79,18 +80,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_atari_st_msa_init(xx_atari_st_msa *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ATARI_ST_MSA, "msa");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ATARI_ST_MSA, "msa")
 xx_atari_st_msa *xx_atari_st_msa_create(xx_io_device *d, int64_t b)
-{
-    xx_atari_st_msa *r = (xx_atari_st_msa *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_atari_st_msa_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_atari_st_msa, r, xx_atari_st_msa_init, d, b)
 void xx_atari_st_msa_destroy(xx_atari_st_msa *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

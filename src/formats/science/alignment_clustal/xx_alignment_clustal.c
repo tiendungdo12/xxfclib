@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://biopython.org/docs/latest/api/Bio.AlignIO.ClustalIO.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/alignment_clustal/xx_alignment_clustal.h"
 #include "../../common/xx_sequence_alignment.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -69,18 +70,9 @@ done:
 }
 
 void xx_alignment_clustal_init(xx_alignment_clustal *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ALIGNMENT_CLUSTAL, "alignment_clustal");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ALIGNMENT_CLUSTAL, "alignment_clustal")
 xx_alignment_clustal *xx_alignment_clustal_create(xx_io_device *d, int64_t b)
-{
-    xx_alignment_clustal *r = (xx_alignment_clustal *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_alignment_clustal_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_alignment_clustal, r, xx_alignment_clustal_init, d, b)
 void xx_alignment_clustal_destroy(xx_alignment_clustal *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

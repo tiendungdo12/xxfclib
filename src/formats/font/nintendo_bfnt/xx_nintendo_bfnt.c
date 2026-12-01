@@ -4,6 +4,8 @@
  * FFNT version0x4000000, big-endian Wii U FFNT. Exports FINF/CWDH/CMAP metadata, TGLP header and up to32 encoded sheets; validates linked tables, glyph indices and
  * disjoint framing. No texture conversion, BNTX sheets, text shaping or font rendering.
  */
+#include "../../xx_format_small_templates.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/font/nintendo_bfnt/xx_nintendo_bfnt.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -26,22 +28,11 @@ static bool overlap(uint64_t a, uint64_t n, uint64_t b, uint64_t m)
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i)
-        if (overlap(at, n, (uint64_t)(s->items[i].offset - f->base_address), (uint64_t)s->items[i].size)) return false;
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    return pm_add_disjoint(f, s, name, at, n, total, 4096);
 }
 static XXFC_MAYBE_UNUSED bool zname(Abstractformat *f, uint64_t at, uint64_t end, bool empty)
 {
-    uint8_t c;
-    uint64_t i;
-    if (at >= end || end > (uint64_t)pm_available(f)) return false;
-    for (i = 0; i < 4096 && at + i < end; ++i) {
-        if (!pm_read(f, (int64_t)(at + i), &c, 1)) return false;
-        if (!c) return empty || i != 0;
-    }
-    return false;
+    XX_FORMAT_ZNAME_OPTIONAL_BODY(f, at, end, empty)
 }
 static bool bom(const uint8_t *p, bool *be)
 {
@@ -167,18 +158,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_nintendo_bfnt_init(xx_nintendo_bfnt *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_NINTENDO_BFNT, "bffnt");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_NINTENDO_BFNT, "bffnt")
 xx_nintendo_bfnt *xx_nintendo_bfnt_create(xx_io_device *d, int64_t b)
-{
-    xx_nintendo_bfnt *r = (xx_nintendo_bfnt *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nintendo_bfnt_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nintendo_bfnt, r, xx_nintendo_bfnt_init, d, b)
 void xx_nintendo_bfnt_destroy(xx_nintendo_bfnt *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

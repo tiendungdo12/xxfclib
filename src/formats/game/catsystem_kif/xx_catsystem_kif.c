@@ -6,6 +6,7 @@
  * No upstream code is incorporated. Private MT19937/Blowfish helpers follow
  * the original algorithms; the supplied main key deciphers filenames.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/game/catsystem_kif/xx_catsystem_kif.h"
 #include "../../common/xx_format_options.h"
@@ -361,11 +362,7 @@ void xx_catsystem_kif_init(xx_catsystem_kif *archive, xx_io_device *device, int6
     archive->format.free_archive_records_reading = xx_catsystem_kif_free_archive_records_reading;
 }
 xx_catsystem_kif *xx_catsystem_kif_create(xx_io_device *device, int64_t base)
-{
-    xx_catsystem_kif *archive = (xx_catsystem_kif *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_catsystem_kif_init(archive, device, base);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_catsystem_kif, archive, xx_catsystem_kif_init, device, base)
 void xx_catsystem_kif_destroy(xx_catsystem_kif *archive)
 {
     if (archive) {

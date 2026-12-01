@@ -1,3 +1,4 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  *
@@ -36,6 +37,9 @@
  * and verified over 2,520 files, every one reproducing its declared length.
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_archive_name_policy.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/cwc/xx_cwc.h"
 #include "../../common/xx_format_options.h"
@@ -88,48 +92,17 @@ static void xx_cwc_vtable_destroy(Abstractformat *self);
 
 static bool xx_cwc_read_at(Abstractformat *self, int64_t offset, uint8_t *buffer, size_t size)
 {
-    size_t completed = 0U;
-
-    if (!self || !self->device || offset < 0 || xx_io_seek64(self->device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (completed < size) {
-        ssize_t received = xx_io_read(self->device, buffer + completed, size - completed);
-        if (received <= 0 || (size_t)received > size - completed) {
-            return false;
-        }
-        completed += (size_t)received;
-    }
-    return true;
+    return xx_format_read_exact_abs(self ? self->device : NULL, offset, buffer, size, SIZE_MAX);
 }
 
 static bool xx_cwc_path_safe(const char *name)
 {
-    const char *cursor = name;
-
-    if (!name || !name[0] || name[0] == '/') return false;
-    while (*cursor) {
-        const char *end = cursor;
-        size_t length;
-        while (*end && *end != '/') ++end;
-        length = (size_t)(end - cursor);
-        if (length == 2U && cursor[0] == '.' && cursor[1] == '.') return false;
-        cursor = *end ? end + 1 : end;
-    }
-    return true;
+    return xx_archive_name_policy_ok(name, XX_NAME_LEGACY_SLASH_PARENT);
 }
 
 static void xx_cwc_stream_free(void *pointer)
 {
-    xx_cwc_stream *stream = (xx_cwc_stream *)pointer;
-    size_t index;
-
-    if (!stream) return;
-    for (index = 0U; index < stream->count; ++index) {
-        xx_str_free(stream->items[index].name);
-    }
-    xx_mem_free(stream->items);
-    xx_mem_free(stream);
+    XX_ARCHIVE_STREAM_FREE_BODY(xx_cwc_stream)
 }
 
 /* --------------------------------------------------------------- codec -- */
@@ -402,51 +375,17 @@ static bool xx_cwc_decode(Abstractformat *self, const xx_cwc_member *member, uin
 /* ---------------------------------------------------------- lifecycle --- */
 
 void xx_cwc_init(xx_cwc *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_CWC_FILE_TYPE;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-cwc");
-    xx_format_set_extension(&archive->format, "cwc");
-    archive->format.check_is_valid = xx_cwc_check_is_valid;
-    archive->format.handle_base_info = xx_cwc_handle_base_info;
-    archive->format.get_format_size = xx_cwc_get_format_size;
-    archive->format.get_number_of_archive_records = xx_cwc_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_cwc_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_cwc_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_cwc_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_cwc_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_cwc_free_archive_records_reading;
-    archive->format.destroy = xx_cwc_vtable_destroy;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_CWC_FILE_TYPE,
+    "application/x-cwc", "cwc", xx_cwc, archive->format.destroy = xx_cwc_vtable_destroy;)
 
 xx_cwc *xx_cwc_create(xx_io_device *device, int64_t base_address)
-{
-    xx_cwc *archive = (xx_cwc *)xx_mem_alloc(sizeof(*archive));
-
-    if (!archive) return NULL;
-    xx_cwc_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_EARLY_BODY(xx_cwc, archive, xx_cwc_init, device, base_address)
 
 void xx_cwc_destroy(xx_cwc *archive)
-{
-    if (!archive) return;
-    if (archive->format.close) archive->format.close(&archive->format);
-    xx_format_cleanup_extra_parameters(&archive->format);
-    archive->number_of_records = 0U;
-}
+XX_ARCHIVE_DESTROY_BODY(archive)
 
 void xx_cwc_free(xx_cwc *archive)
-{
-    if (!archive) return;
-    xx_cwc_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_cwc_destroy)
 
 static void xx_cwc_vtable_destroy(Abstractformat *self)
 {
@@ -457,13 +396,7 @@ static void xx_cwc_vtable_destroy(Abstractformat *self)
 
 bool xx_cwc_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
-    xx_cwc_stream *stream;
-
-    if (!self || (pd && xx_pd_is_stopped(pd))) return false;
-    stream = xx_cwc_parse(self, pd);
-    if (!stream) return false;
-    xx_cwc_stream_free(stream);
-    return true;
+    XX_ARCHIVE_VALID_BODY(xx_cwc_stream, xx_cwc_parse, xx_cwc_stream_free)
 }
 
 bool xx_cwc_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
@@ -498,14 +431,12 @@ bool xx_cwc_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_cwc_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0;
-    return self->is_valid ? self->format_size : 0;
+    return xx_archive_size_cached(self, pd, 0, true);
 }
 
 uint64_t xx_cwc_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return self->is_valid ? ((xx_cwc *)self)->number_of_records : 0U;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_cwc *)self)->number_of_records, true)
 }
 
 /* ------------------------------------------------------------- records -- */
@@ -527,28 +458,7 @@ static bool xx_cwc_set_record(xx_archive_record *record, const xx_cwc_member *me
 
 xx_archive_record_state *xx_cwc_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)
 {
-    xx_cwc_stream *stream;
-    xx_archive_record_state *state;
-
-    if (!self || !self->device) return NULL;
-    stream = xx_cwc_parse(self, pd);
-    if (!stream) return NULL;
-    state = (xx_archive_record_state *)xx_mem_alloc(sizeof(*state));
-    if (!state) {
-        xx_cwc_stream_free(stream);
-        return NULL;
-    }
-    xx_archive_record_state_init(state, self);
-    state->internal_state = stream;
-    state->free_internal = xx_cwc_stream_free;
-    state->total_records = (int64_t)stream->count;
-    if (!xx_format_append_options(&state->options, options) || (stream->count != 0U && !xx_cwc_set_record(&state->current_record, &stream->items[0]))) {
-        xx_archive_record_state_free(state);
-        return NULL;
-    }
-    state->has_record = stream->count != 0U;
-    state->current_index = 0;
-    return state;
+    XX_ARCHIVE_RECORDS_CREATE_BODY(xx_cwc_stream, xx_cwc_parse, xx_cwc_stream_free, xx_cwc_set_record)
 }
 
 const xx_archive_record *xx_cwc_get_current_archive_record(Abstractformat *self, xx_archive_record_state *state)

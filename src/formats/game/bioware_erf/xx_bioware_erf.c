@@ -3,6 +3,7 @@
  * Layout reference: https://raw.githubusercontent.com/xoreos/xoreos/master/src/aurora/erffile.cpp
  * Independent bounded parser; borrowed source device; numbered safe outputs.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/bioware_erf/xx_bioware_erf.h"
 #include "../bethesda_bsa/xx_game_table.h"
 #include "xxfclib/data/xx_data.h"
@@ -42,18 +43,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return true;
 }
 void xx_bioware_erf_init(xx_bioware_erf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_BIOWARE_ERF, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_BIOWARE_ERF, "bin")
 xx_bioware_erf *xx_bioware_erf_create(xx_io_device *d, int64_t b)
-{
-    xx_bioware_erf *r = (xx_bioware_erf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_bioware_erf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_bioware_erf, r, xx_bioware_erf_init, d, b)
 void xx_bioware_erf_destroy(xx_bioware_erf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

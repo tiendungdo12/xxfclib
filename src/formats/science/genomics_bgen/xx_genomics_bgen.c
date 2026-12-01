@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://www.chg.ox.ac.uk/~gav/bgen_format/spec/v1.2.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/genomics_bgen/xx_genomics_bgen.h"
 #include "../../common/xx_memory_blob.h"
 
@@ -65,18 +66,9 @@ done:
 }
 
 void xx_genomics_bgen_init(xx_genomics_bgen *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GENOMICS_BGEN, "genomics_bgen");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GENOMICS_BGEN, "genomics_bgen")
 xx_genomics_bgen *xx_genomics_bgen_create(xx_io_device *d, int64_t b)
-{
-    xx_genomics_bgen *r = (xx_genomics_bgen *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_genomics_bgen_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_genomics_bgen, r, xx_genomics_bgen_init, d, b)
 void xx_genomics_bgen_destroy(xx_genomics_bgen *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

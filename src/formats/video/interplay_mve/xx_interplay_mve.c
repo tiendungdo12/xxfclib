@@ -5,6 +5,7 @@
  * chunks are exported; video/audio codec commands and documented opaque opcodes18-21 remain encoded, and unknown opcode/version variants are unsupported. File
  * limit64MiB, member limit4096. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/video/interplay_mve/xx_interplay_mve.h"
 #include "../../common/xx_audiovisual_components.h"
 static const uint8_t mve_magic[] = {0x49, 0x6e, 0x74, 0x65, 0x72, 0x70, 0x6c, 0x61, 0x79, 0x20, 0x4d, 0x56, 0x45,
@@ -140,18 +141,9 @@ static bool audiovisual_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_interplay_mve_init(xx_interplay_mve *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_INTERPLAY_MVE, "mve");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_INTERPLAY_MVE, "mve")
 xx_interplay_mve *xx_interplay_mve_create(xx_io_device *d, int64_t at)
-{
-    xx_interplay_mve *r = (xx_interplay_mve *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_interplay_mve_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_interplay_mve, r, xx_interplay_mve_init, d, at)
 void xx_interplay_mve_destroy(xx_interplay_mve *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -4,6 +4,7 @@
  * there as audio/x-palladix-pma. This is unrelated to the PMarc PMA archive.
  * Original channel programs/instruments are extracted without audio synthesis.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/palladix_pma/xx_palladix_pma.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -104,11 +105,7 @@ void xx_palladix_pma_init(xx_palladix_pma *r, xx_io_device *d, int64_t b)
     }
 }
 xx_palladix_pma *xx_palladix_pma_create(xx_io_device *d, int64_t b)
-{
-    xx_palladix_pma *r = (xx_palladix_pma *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_palladix_pma_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_palladix_pma, r, xx_palladix_pma_init, d, b)
 void xx_palladix_pma_destroy(xx_palladix_pma *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

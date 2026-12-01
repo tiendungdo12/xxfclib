@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://orc.apache.org/specification/ORCv1/ */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/database/apache_orc/xx_apache_orc.h"
 #include "../../common/xx_container_codec_helpers.h"
 
@@ -197,18 +198,9 @@ done:
     return ok;
 }
 void xx_apache_orc_init(xx_apache_orc *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_APACHE_ORC, "orc");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_APACHE_ORC, "orc")
 xx_apache_orc *xx_apache_orc_create(xx_io_device *d, int64_t b)
-{
-    xx_apache_orc *r = (xx_apache_orc *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_apache_orc_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_apache_orc, r, xx_apache_orc_init, d, b)
 void xx_apache_orc_destroy(xx_apache_orc *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

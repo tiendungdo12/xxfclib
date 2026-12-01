@@ -47,6 +47,8 @@
  * is listed).
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/zpaq/xx_zpaq.h"
@@ -2132,19 +2134,7 @@ static void xx_zpaq_vtable_destroy(Abstractformat *self);
 
 static bool xx_zpaq_read_at(Abstractformat *self, int64_t offset, uint8_t *buffer, size_t size)
 {
-    size_t completed = 0U;
-
-    if (!self || !self->device || offset < 0 || xx_io_seek64(self->device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (completed < size) {
-        ssize_t received = xx_io_read(self->device, buffer + completed, size - completed);
-        if (received <= 0 || (size_t)received > size - completed) {
-            return false;
-        }
-        completed += (size_t)received;
-    }
-    return true;
+    return xx_format_read_exact_abs(self ? self->device : NULL, offset, buffer, size, SIZE_MAX);
 }
 
 /*
@@ -2245,13 +2235,7 @@ void xx_zpaq_init(xx_zpaq *archive, xx_io_device *device, int64_t base_address)
 }
 
 xx_zpaq *xx_zpaq_create(xx_io_device *device, int64_t base_address)
-{
-    xx_zpaq *archive = (xx_zpaq *)xx_mem_alloc(sizeof(*archive));
-
-    if (!archive) return NULL;
-    xx_zpaq_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_EARLY_BODY(xx_zpaq, archive, xx_zpaq_init, device, base_address)
 
 void xx_zpaq_destroy(xx_zpaq *archive)
 {
@@ -2265,11 +2249,7 @@ void xx_zpaq_destroy(xx_zpaq *archive)
 }
 
 void xx_zpaq_free(xx_zpaq *archive)
-{
-    if (!archive) return;
-    xx_zpaq_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_zpaq_destroy)
 
 static void xx_zpaq_vtable_destroy(Abstractformat *self)
 {

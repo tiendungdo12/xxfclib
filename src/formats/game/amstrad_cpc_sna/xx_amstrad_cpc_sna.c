@@ -4,6 +4,7 @@
  * Reference: https://cpctech.cpcwiki.de/docs/snapshot.html
  * No payload execution, machine restoration or synthesized audio.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/amstrad_cpc_sna/xx_amstrad_cpc_sna.h"
 #include "../../common/xx_retro_tape_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -36,18 +37,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return ok;
 }
 void xx_amstrad_cpc_sna_init(xx_amstrad_cpc_sna *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AMSTRAD_CPC_SNA, "amstrad_cpc_sna");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AMSTRAD_CPC_SNA, "amstrad_cpc_sna")
 xx_amstrad_cpc_sna *xx_amstrad_cpc_sna_create(xx_io_device *d, int64_t b)
-{
-    xx_amstrad_cpc_sna *r = (xx_amstrad_cpc_sna *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_amstrad_cpc_sna_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_amstrad_cpc_sna, r, xx_amstrad_cpc_sna_init, d, b)
 void xx_amstrad_cpc_sna_destroy(xx_amstrad_cpc_sna *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

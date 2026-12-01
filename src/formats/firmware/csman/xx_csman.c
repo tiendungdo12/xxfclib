@@ -1,7 +1,10 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/firmware/csman/xx_csman.h"
 #include "../../common/xx_format_options.h"
@@ -68,17 +71,7 @@ static void xx_csman_vtable_destroy(Abstractformat *self);
  * anywhere in a multi-gigabyte firmware dump. */
 static bool xx_csman_read_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    uint8_t *out = (uint8_t *)data;
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t got = xx_io_read(device, out + done, size - done);
-        if (got <= 0 || (size_t)got > size - done) return false;
-        done += (size_t)got;
-    }
-    return true;
+    return (data != NULL || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 static bool xx_csman_range_within(int64_t total_size, int64_t offset, int64_t size)
@@ -328,35 +321,11 @@ static void xx_csman_archive_stream_free(void *pointer)
 }
 
 void xx_csman_init(xx_csman *csman, xx_io_device *dev, int64_t base_address)
-{
-    if (!csman) return;
-    xx_mem_zero(csman, sizeof(*csman));
-    xx_format_init(&csman->format, dev, base_address);
-    csman->format.endian = XX_ENDIAN_LITTLE;
-    csman->format.file_type = XX_CSMAN_FILE_TYPE;
-    csman->format.format_type = XX_TYPE_ARCHIVE;
-    csman->format.is_archive = true;
-    xx_format_set_mime_type(&csman->format, "application/x-csman-dat");
-    xx_format_set_extension(&csman->format, "dat");
-    csman->format.check_is_valid = xx_csman_check_is_valid;
-    csman->format.handle_base_info = xx_csman_handle_base_info;
-    csman->format.get_format_size = xx_csman_get_format_size;
-    csman->format.get_number_of_archive_records = xx_csman_get_number_of_archive_records;
-    csman->format.create_archive_records_reading = xx_csman_create_archive_records_reading;
-    csman->format.get_current_archive_record = xx_csman_get_current_archive_record;
-    csman->format.unpack_current_archive_record = xx_csman_unpack_current_archive_record;
-    csman->format.archive_record_move_to_next = xx_csman_archive_record_move_to_next;
-    csman->format.free_archive_records_reading = xx_csman_free_archive_records_reading;
-    csman->format.destroy = xx_csman_vtable_destroy;
-    csman->archive_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(csman, dev, base_address, XX_ENDIAN_LITTLE, XX_CSMAN_FILE_TYPE,
+    "application/x-csman-dat", "dat", xx_csman, csman->format.destroy = xx_csman_vtable_destroy; csman->archive_end = -1;)
 
 xx_csman *xx_csman_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_csman *csman = (xx_csman *)xx_mem_alloc(sizeof(*csman));
-    if (csman) xx_csman_init(csman, dev, base_address);
-    return csman;
-}
+XX_ARCHIVE_CREATE_BODY(xx_csman, csman, xx_csman_init, dev, base_address)
 
 void xx_csman_destroy(xx_csman *csman)
 {
@@ -431,14 +400,12 @@ bool xx_csman_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_csman_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_csman_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return ((xx_csman *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_csman *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_csman_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

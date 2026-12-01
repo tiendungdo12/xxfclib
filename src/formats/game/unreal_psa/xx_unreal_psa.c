@@ -4,6 +4,7 @@
  * Classic ActorX PSA with BONENAMES/ANIMINFO/ANIMKEYS, up to256 bones,1024 sequences and262144 uncompressed transform keys. Checks hierarchy, finite transforms/rates,
  * sequence frame/bone counts and key bounds. Exports encoded bone/sequence/key tables; scale-key extensions, compression and animation playback unsupported.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/unreal_psa/xx_unreal_psa.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -32,11 +33,7 @@ static bool take(Abstractformat *f, uint64_t *at, uint64_t end, void *p, size_t 
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i)
-        if (overlap(at, n, (uint64_t)(s->items[i].offset - f->base_address), (uint64_t)s->items[i].size)) return false;
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    return pm_add_disjoint(f, s, name, at, n, total, 4096);
 }
 static bool finite32(const uint8_t *p, bool be)
 {
@@ -124,18 +121,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_unreal_psa_init(xx_unreal_psa *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_UNREAL_PSA, "psa");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_UNREAL_PSA, "psa")
 xx_unreal_psa *xx_unreal_psa_create(xx_io_device *d, int64_t b)
-{
-    xx_unreal_psa *r = (xx_unreal_psa *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_unreal_psa_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_unreal_psa, r, xx_unreal_psa_init, d, b)
 void xx_unreal_psa_destroy(xx_unreal_psa *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

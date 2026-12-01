@@ -4,6 +4,7 @@
  * Class-file versions45-69, constant references and counted member/attribute
  * framing. Exports encoded components; no bytecode execution/verification.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/java_class/xx_java_class.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -188,18 +189,9 @@ done:
 }
 
 void xx_java_class_init(xx_java_class *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_JAVA_CLASS, "class");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_JAVA_CLASS, "class")
 xx_java_class *xx_java_class_create(xx_io_device *d, int64_t b)
-{
-    xx_java_class *r = (xx_java_class *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_java_class_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_java_class, r, xx_java_class_init, d, b)
 void xx_java_class_destroy(xx_java_class *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

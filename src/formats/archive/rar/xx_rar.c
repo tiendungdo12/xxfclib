@@ -19,6 +19,7 @@
  * SOFTWARE.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xx_rar_private.h"
 #include "xxfclib/formats/archive/rar/xx_rar.h"
@@ -1037,12 +1038,7 @@ static void xx_rar_vtable_destroy(Abstractformat *self)
 }
 
 void xx_rar_free(xx_rar *rar)
-{
-    if (rar) {
-        xx_rar_destroy(rar);
-        xx_mem_free(rar);
-    }
-}
+XX_ARCHIVE_FREE_BODY(rar, xx_rar_destroy)
 
 bool xx_rar_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {

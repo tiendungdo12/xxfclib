@@ -4,7 +4,11 @@
  * lZdIeT stores no original name. The archive API exposes its one decoded
  * member as "payload" and always decodes the full header/table/chunk set.
  */
+#include "../../xx_format_small_templates.h"
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/lzdiet/xx_lzdiet.h"
 #include "../../common/xx_format_options.h"
@@ -29,31 +33,11 @@ static void xx_lzdiet_vtable_destroy(Abstractformat *self);
 
 static bool xx_lzdiet_read_exact_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t amount = xx_io_read(device, (uint8_t *)data + done, size - done);
-        if (amount <= 0 || (size_t)amount > size - done) return false;
-        done += (size_t)amount;
-    }
-    return true;
+    return (data || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 static bool xx_lzdiet_write_all(xx_io_device *device, const void *data, size_t size, xx_pd_struct *pd)
-{
-    size_t done = 0U;
-    if (!device || (!data && size != 0U)) return false;
-    while (done < size) {
-        ssize_t amount;
-        if (pd && xx_pd_is_stopped(pd)) return false;
-        amount = xx_io_write(device, (const uint8_t *)data + done, size - done);
-        if (amount <= 0 || (size_t)amount > size - done) return false;
-        done += (size_t)amount;
-    }
-    return true;
-}
+{ return xx_format_write_all(device, data, size, pd); }
 
 static bool xx_lzdiet_decode_stream(Abstractformat *self, xx_io_device *destination, xx_lzdiet_context *context, xx_pd_struct *pd)
 {
@@ -117,35 +101,11 @@ static bool xx_lzdiet_populate_record(Abstractformat *self, xx_archive_record *r
 }
 
 void xx_lzdiet_init(xx_lzdiet *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_FILE_TYPE_LZDIET;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-lzdiet");
-    xx_format_set_extension(&archive->format, "pad");
-    archive->format.check_is_valid = xx_lzdiet_check_is_valid;
-    archive->format.handle_base_info = xx_lzdiet_handle_base_info;
-    archive->format.get_format_size = xx_lzdiet_get_format_size;
-    archive->format.get_number_of_archive_records = xx_lzdiet_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_lzdiet_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_lzdiet_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_lzdiet_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_lzdiet_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_lzdiet_free_archive_records_reading;
-    archive->format.destroy = xx_lzdiet_vtable_destroy;
-    archive->stream_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_FILE_TYPE_LZDIET,
+    "application/x-lzdiet", "pad", xx_lzdiet, archive->format.destroy = xx_lzdiet_vtable_destroy; archive->stream_end = -1;)
 
 xx_lzdiet *xx_lzdiet_create(xx_io_device *device, int64_t base_address)
-{
-    xx_lzdiet *archive = (xx_lzdiet *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_lzdiet_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_lzdiet, archive, xx_lzdiet_init, device, base_address)
 
 void xx_lzdiet_destroy(xx_lzdiet *archive)
 {
@@ -163,11 +123,7 @@ static void xx_lzdiet_vtable_destroy(Abstractformat *self)
 }
 
 void xx_lzdiet_free(xx_lzdiet *archive)
-{
-    if (!archive) return;
-    xx_lzdiet_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_lzdiet_destroy)
 
 bool xx_lzdiet_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
@@ -214,10 +170,7 @@ bool xx_lzdiet_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_lzdiet_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_lzdiet_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
@@ -264,13 +217,7 @@ const xx_archive_record *xx_lzdiet_get_current_archive_record(Abstractformat *se
 
 bool xx_lzdiet_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) {
-        return false;
-    }
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 
 bool xx_lzdiet_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)

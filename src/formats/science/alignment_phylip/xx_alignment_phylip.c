@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://biopython.org/docs/latest/api/Bio.AlignIO.PhylipIO.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/alignment_phylip/xx_alignment_phylip.h"
 #include "../../common/xx_sequence_alignment.h"
 static bool phylip_fragment(memory_blob *b, sequence_sequence *q, scientific_text_token line, uint64_t *width)
@@ -62,18 +63,9 @@ done:
 }
 
 void xx_alignment_phylip_init(xx_alignment_phylip *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ALIGNMENT_PHYLIP, "alignment_phylip");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ALIGNMENT_PHYLIP, "alignment_phylip")
 xx_alignment_phylip *xx_alignment_phylip_create(xx_io_device *d, int64_t b)
-{
-    xx_alignment_phylip *r = (xx_alignment_phylip *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_alignment_phylip_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_alignment_phylip, r, xx_alignment_phylip_init, d, b)
 void xx_alignment_phylip_destroy(xx_alignment_phylip *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

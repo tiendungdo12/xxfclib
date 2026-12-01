@@ -6,6 +6,7 @@
  * Farandole Composer1.0 complete header/order tables, up to256 stored16-channel patterns and64 stored8/16-bit samples. Validates event references, row counts, loop
  * extents and sample bitmap; exports descriptor/comment, patterns, instrument records and samples. Header extensions preserved; no playback.256MiB cap.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/tracker_far/xx_tracker_far.h"
 #include "../../common/xx_tracker_components.h"
 
@@ -72,18 +73,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_tracker_far_init(xx_tracker_far *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TRACKER_FAR, "far");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TRACKER_FAR, "far")
 xx_tracker_far *xx_tracker_far_create(xx_io_device *d, int64_t b)
-{
-    xx_tracker_far *r = (xx_tracker_far *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tracker_far_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tracker_far, r, xx_tracker_far_init, d, b)
 void xx_tracker_far_destroy(xx_tracker_far *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

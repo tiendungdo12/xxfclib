@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Original bounded implementation of the Partimage 0.6.1 disk layout.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/partimage/xx_partimage.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -278,11 +279,7 @@ void xx_partimage_init(xx_partimage *v, xx_io_device *d, int64_t offset)
     v->format.destroy = pi_destroy_format;
 }
 xx_partimage *xx_partimage_create(xx_io_device *d, int64_t offset)
-{
-    xx_partimage *v = (xx_partimage *)xx_mem_alloc(sizeof(*v));
-    if (v) xx_partimage_init(v, d, offset);
-    return v;
-}
+XX_ARCHIVE_CREATE_BODY(xx_partimage, v, xx_partimage_init, d, offset)
 void xx_partimage_destroy(xx_partimage *v)
 {
     if (!v) {

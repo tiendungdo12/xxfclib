@@ -4,6 +4,8 @@
  * GoldSrc HPAK version1 32-bit on-disk resource records, stored lumps. Checks member MD5 and resource sizes. 64-bit native-struct variants rejected; original paths
  * become numeric safe names.
  */
+#include "../../xx_format_small_templates.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/memory/xx_memory.h"
 #include "xxfclib/formats/game/valve_hpak/xx_valve_hpak.h"
 #include "../../xx_payload_members.h"
@@ -20,24 +22,11 @@ static bool span(uint64_t at, uint64_t n, uint64_t total)
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i) {
-        uint64_t a = (uint64_t)(s->items[i].offset - f->base_address), b = (uint64_t)s->items[i].size;
-        if (n && b && at < a + b && a < at + n) return false;
-    }
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    XX_FORMAT_EMIT_DISJOINT_BODY(f, s, name, at, n, total)
 }
 static XXFC_MAYBE_UNUSED bool zname(Abstractformat *f, uint64_t at, uint64_t end)
 {
-    uint8_t c;
-    uint64_t i;
-    if (at >= end || end > (uint64_t)pm_available(f)) return false;
-    for (i = 0; i < 4096 && at + i < end; ++i) {
-        if (!pm_read(f, (int64_t)(at + i), &c, 1)) return false;
-        if (!c) return i != 0;
-    }
-    return false;
+    XX_FORMAT_ZNAME_NONEMPTY_BODY(f, at, end)
 }
 
 #include "xxfclib/algo/md5/xx_md5.h"
@@ -74,18 +63,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_valve_hpak_init(xx_valve_hpak *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_VALVE_HPAK, "hpk");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_VALVE_HPAK, "hpk")
 xx_valve_hpak *xx_valve_hpak_create(xx_io_device *d, int64_t b)
-{
-    xx_valve_hpak *r = (xx_valve_hpak *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_valve_hpak_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_valve_hpak, r, xx_valve_hpak_init, d, b)
 void xx_valve_hpak_destroy(xx_valve_hpak *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

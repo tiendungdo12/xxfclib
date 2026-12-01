@@ -3,6 +3,7 @@
  * Independently implemented from: https://raw.githubusercontent.com/aseprite/aseprite/main/docs/ase-file-specs.md
  * Stored encoded component extraction; no image rendering or execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/aseprite/xx_aseprite.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -154,18 +155,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_aseprite_init(xx_aseprite *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ASEPRITE, "aseprite");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ASEPRITE, "aseprite")
 xx_aseprite *xx_aseprite_create(xx_io_device *d, int64_t b)
-{
-    xx_aseprite *r = (xx_aseprite *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_aseprite_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_aseprite, r, xx_aseprite_init, d, b)
 void xx_aseprite_destroy(xx_aseprite *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

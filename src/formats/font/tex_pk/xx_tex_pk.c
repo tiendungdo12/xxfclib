@@ -5,6 +5,7 @@
  * Encoded original glyph packets exported; font rendering, external paths and unknown opcodes are unsupported. Limit64MiB,4096 components. No payload or external
  * resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/font/tex_pk/xx_tex_pk.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -192,18 +193,9 @@ static bool texture_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_tex_pk_init(xx_tex_pk *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_TEX_PK, "pk");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_TEX_PK, "pk")
 xx_tex_pk *xx_tex_pk_create(xx_io_device *d, int64_t at)
-{
-    xx_tex_pk *r = (xx_tex_pk *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tex_pk_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tex_pk, r, xx_tex_pk_init, d, at)
 void xx_tex_pk_destroy(xx_tex_pk *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

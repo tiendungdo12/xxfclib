@@ -4,6 +4,7 @@
  * https://github.com/Gota7/NitroStudio2/blob/master/docs/specs/stream.md
  * Extracts each stored channel block, without ADPCM/PCM conversion.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/audio_nitro_strm/xx_audio_nitro_strm.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -71,18 +72,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_audio_nitro_strm_init(xx_audio_nitro_strm *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AUDIO_NITRO_STRM, "strm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AUDIO_NITRO_STRM, "strm")
 xx_audio_nitro_strm *xx_audio_nitro_strm_create(xx_io_device *d, int64_t b)
-{
-    xx_audio_nitro_strm *r = (xx_audio_nitro_strm *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_audio_nitro_strm_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_audio_nitro_strm, r, xx_audio_nitro_strm_init, d, b)
 void xx_audio_nitro_strm_destroy(xx_audio_nitro_strm *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

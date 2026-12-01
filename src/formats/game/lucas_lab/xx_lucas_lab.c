@@ -3,6 +3,7 @@
  * Layout reference: https://raw.githubusercontent.com/scummvm/scummvm/master/engines/grim/lab.cpp
  * Independent bounded parser; borrowed source device; numbered safe outputs.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/lucas_lab/xx_lucas_lab.h"
 #include "../bethesda_bsa/xx_game_table.h"
 #include "xxfclib/data/xx_data.h"
@@ -32,18 +33,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return true;
 }
 void xx_lucas_lab_init(xx_lucas_lab *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_LUCAS_LAB, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_LUCAS_LAB, "bin")
 xx_lucas_lab *xx_lucas_lab_create(xx_io_device *d, int64_t b)
-{
-    xx_lucas_lab *r = (xx_lucas_lab *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_lucas_lab_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_lucas_lab, r, xx_lucas_lab_init, d, b)
 void xx_lucas_lab_destroy(xx_lucas_lab *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

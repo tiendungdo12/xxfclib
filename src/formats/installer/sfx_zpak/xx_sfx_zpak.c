@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/sfx/xsfx.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/sfx_zpak/xx_sfx_zpak.h"
 #include "../../common/xx_executable_carrier.h"
 
@@ -35,18 +36,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return sfx_carrier_parse(f, s, pd) && carrier_members(s, pd);
 }
 void xx_sfx_zpak_init(xx_sfx_zpak *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SFX_ZPAK, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SFX_ZPAK, "exe")
 xx_sfx_zpak *xx_sfx_zpak_create(xx_io_device *d, int64_t b)
-{
-    xx_sfx_zpak *r = (xx_sfx_zpak *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sfx_zpak_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_zpak, r, xx_sfx_zpak_init, d, b)
 void xx_sfx_zpak_destroy(xx_sfx_zpak *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

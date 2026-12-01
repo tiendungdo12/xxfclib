@@ -5,6 +5,7 @@
  * exported; older layouts, external font loading and rendering are unsupported. Signatureless detection is offset-zero only. Limit64MiB,4096 components. No payload or
  * external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/font/processing_vlw/xx_processing_vlw.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -47,18 +48,9 @@ static bool texture_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_processing_vlw_init(xx_processing_vlw *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_PROCESSING_VLW, "vlw");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_PROCESSING_VLW, "vlw")
 xx_processing_vlw *xx_processing_vlw_create(xx_io_device *d, int64_t at)
-{
-    xx_processing_vlw *r = (xx_processing_vlw *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_processing_vlw_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_processing_vlw, r, xx_processing_vlw_init, d, at)
 void xx_processing_vlw_destroy(xx_processing_vlw *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

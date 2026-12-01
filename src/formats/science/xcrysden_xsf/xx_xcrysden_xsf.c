@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://www.xcrysden.org/doc/XSF.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/xcrysden_xsf/xx_xcrysden_xsf.h"
 #include "../../common/xx_molecular_text.h"
 static bool molecular_xsf_line(scientific_text_lines *c, scientific_text_token *v)
@@ -63,18 +64,9 @@ done:
 }
 
 void xx_xcrysden_xsf_init(xx_xcrysden_xsf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_XCRYSDEN_XSF, "xcrysden_xsf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_XCRYSDEN_XSF, "xcrysden_xsf")
 xx_xcrysden_xsf *xx_xcrysden_xsf_create(xx_io_device *d, int64_t b)
-{
-    xx_xcrysden_xsf *r = (xx_xcrysden_xsf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_xcrysden_xsf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_xcrysden_xsf, r, xx_xcrysden_xsf_init, d, b)
 void xx_xcrysden_xsf_destroy(xx_xcrysden_xsf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

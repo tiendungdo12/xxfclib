@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://raw.githubusercontent.com/gromacs/gromacs/main/src/gromacs/fileio/trrio.cpp */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/gromacs_trr/xx_gromacs_trr.h"
 #include "../../common/xx_binary_records.h"
 
@@ -58,18 +59,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_gromacs_trr_init(xx_gromacs_trr *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GROMACS_TRR, "gromacs_trr");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GROMACS_TRR, "gromacs_trr")
 xx_gromacs_trr *xx_gromacs_trr_create(xx_io_device *d, int64_t b)
-{
-    xx_gromacs_trr *r = (xx_gromacs_trr *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gromacs_trr_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gromacs_trr, r, xx_gromacs_trr_init, d, b)
 void xx_gromacs_trr_destroy(xx_gromacs_trr *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

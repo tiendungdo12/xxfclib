@@ -1,3 +1,4 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  *
@@ -11,6 +12,8 @@
  * total records, and refuses to revisit a block it has already read.
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/filesystem/btrfs/xx_btrfs.h"
 #include "../../common/xx_format_options.h"
@@ -94,6 +97,7 @@
 #define XX_BTRFS_BG_STRIPED (XX_BTRFS_BG_RAID0 | XX_BTRFS_BG_RAID10 | XX_BTRFS_BG_RAID5 | XX_BTRFS_BG_RAID6)
 
 /* --- budgets ------------------------------------------------------------ */
+#include "../../xx_filesystem_safe_name.h"
 
 #define XX_BTRFS_MAX_CHUNKS 8192U
 #define XX_BTRFS_MAX_STRIPES 8U
@@ -260,17 +264,7 @@ static void xx_btrfs_private_free(xx_btrfs_private *parsed);
 
 static bool xx_btrfs_read_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    uint8_t *out = (uint8_t *)data;
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t got = xx_io_read(device, out + done, size - done);
-        if (got <= 0 || (size_t)got > size - done) return false;
-        done += (size_t)got;
-    }
-    return true;
+    return (data != NULL || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 /* True when [offset, offset + size) lies inside [0, total_size). */
@@ -1278,23 +1272,7 @@ fail:
  * every host this library builds for. */
 static bool xx_btrfs_safe_name(const char *name)
 {
-    const char *component;
-    const char *cursor;
-    if (!name || !name[0] || name[0] == '/' || name[0] == '\\') return false;
-    component = name;
-    for (cursor = name;; ++cursor) {
-        unsigned char ch = (unsigned char)*cursor;
-        if (ch == ':' || ch == '<' || ch == '>' || ch == '"' || ch == '|' || ch == '?' || ch == '*' || (ch != 0U && ch < 32U)) return false;
-        if (ch == '/' || ch == '\\' || ch == 0U) {
-            size_t length = (size_t)(cursor - component);
-            if (length == 0U || (length == 1U && component[0] == '.') || (length == 2U && component[0] == '.' && component[1] == '.') || component[length - 1U] == ' ' ||
-                component[length - 1U] == '.') {
-                return false;
-            }
-            if (ch == 0U) return true;
-            component = cursor + 1;
-        }
-    }
+    return xx_filesystem_safe_component_path(name);
 }
 
 static bool xx_btrfs_populate_record(xx_archive_record *record, const xx_btrfs_entry *entry)
@@ -1323,35 +1301,11 @@ static void xx_btrfs_archive_stream_free(void *pointer)
 /* --- public API --------------------------------------------------------- */
 
 void xx_btrfs_init(xx_btrfs *btrfs, xx_io_device *dev, int64_t base_address)
-{
-    if (!btrfs) return;
-    xx_mem_zero(btrfs, sizeof(*btrfs));
-    xx_format_init(&btrfs->format, dev, base_address);
-    btrfs->format.endian = XX_ENDIAN_LITTLE;
-    btrfs->format.file_type = XX_BTRFS_FILE_TYPE;
-    btrfs->format.format_type = XX_TYPE_ARCHIVE;
-    btrfs->format.is_archive = true;
-    xx_format_set_mime_type(&btrfs->format, "application/x-btrfs-image");
-    xx_format_set_extension(&btrfs->format, "btrfs");
-    btrfs->format.check_is_valid = xx_btrfs_check_is_valid;
-    btrfs->format.handle_base_info = xx_btrfs_handle_base_info;
-    btrfs->format.get_format_size = xx_btrfs_get_format_size;
-    btrfs->format.get_number_of_archive_records = xx_btrfs_get_number_of_archive_records;
-    btrfs->format.create_archive_records_reading = xx_btrfs_create_archive_records_reading;
-    btrfs->format.get_current_archive_record = xx_btrfs_get_current_archive_record;
-    btrfs->format.unpack_current_archive_record = xx_btrfs_unpack_current_archive_record;
-    btrfs->format.archive_record_move_to_next = xx_btrfs_archive_record_move_to_next;
-    btrfs->format.free_archive_records_reading = xx_btrfs_free_archive_records_reading;
-    btrfs->format.destroy = xx_btrfs_vtable_destroy;
-    btrfs->super_offset = -1;
-}
+XX_ARCHIVE_INIT_BODY(btrfs, dev, base_address, XX_ENDIAN_LITTLE, XX_BTRFS_FILE_TYPE,
+    "application/x-btrfs-image", "btrfs", xx_btrfs, btrfs->format.destroy = xx_btrfs_vtable_destroy; btrfs->super_offset = -1;)
 
 xx_btrfs *xx_btrfs_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_btrfs *btrfs = (xx_btrfs *)xx_mem_alloc(sizeof(*btrfs));
-    if (btrfs) xx_btrfs_init(btrfs, dev, base_address);
-    return btrfs;
-}
+XX_ARCHIVE_CREATE_BODY(xx_btrfs, btrfs, xx_btrfs_init, dev, base_address)
 
 void xx_btrfs_destroy(xx_btrfs *btrfs)
 {
@@ -1466,14 +1420,12 @@ bool xx_btrfs_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_btrfs_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_btrfs_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return ((xx_btrfs *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_btrfs *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_btrfs_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

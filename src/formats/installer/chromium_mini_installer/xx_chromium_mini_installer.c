@@ -12,6 +12,7 @@
  * device, and the archive inside is read by the 7-Zip or tar reader; its
  * records are this reader's records. Nothing is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/chromium_mini_installer/xx_chromium_mini_installer.h"
 #include "../../common/xx_executable_carrier.h"
 #include "../../common/xx_pe_resource_locator.h"
@@ -229,11 +230,7 @@ void xx_chromium_mini_installer_init(xx_chromium_mini_installer *r, xx_io_device
     r->format.free_archive_records_reading = cm_free_records;
 }
 xx_chromium_mini_installer *xx_chromium_mini_installer_create(xx_io_device *d, int64_t b)
-{
-    xx_chromium_mini_installer *r = (xx_chromium_mini_installer *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_chromium_mini_installer_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_chromium_mini_installer, r, xx_chromium_mini_installer_init, d, b)
 void xx_chromium_mini_installer_destroy(xx_chromium_mini_installer *r)
 {
     if (!r) return;

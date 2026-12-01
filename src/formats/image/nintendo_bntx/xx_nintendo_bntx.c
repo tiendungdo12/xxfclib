@@ -4,6 +4,8 @@
  * Little-endian BNTX versions0.4.0.0/0.4.1.0 NX 2D single-layer textures; exports bounded encoded mip slices. Validates BRTI/BRTD pointers, names, dimensions and mip
  * extents. No sparse/multisample/array/runtime-relocated variants, swizzle reversal or pixel decoding; relocation bytes are not applied.
  */
+#include "../../xx_format_small_templates.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/nintendo_bntx/xx_nintendo_bntx.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -19,24 +21,11 @@ static bool span(uint64_t at, uint64_t n, uint64_t total)
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i) {
-        uint64_t a = (uint64_t)(s->items[i].offset - f->base_address), b = (uint64_t)s->items[i].size;
-        if (n && b && at < a + b && a < at + n) return false;
-    }
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    XX_FORMAT_EMIT_DISJOINT_BODY(f, s, name, at, n, total)
 }
 static bool zname(Abstractformat *f, uint64_t at, uint64_t end)
 {
-    uint8_t c;
-    uint64_t i;
-    if (at >= end || end > (uint64_t)pm_available(f)) return false;
-    for (i = 0; i < 4096 && at + i < end; ++i) {
-        if (!pm_read(f, (int64_t)(at + i), &c, 1)) return false;
-        if (!c) return i != 0;
-    }
-    return false;
+    XX_FORMAT_ZNAME_NONEMPTY_BODY(f, at, end)
 }
 
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -118,18 +107,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_nintendo_bntx_init(xx_nintendo_bntx *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_NINTENDO_BNTX, "bntx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_NINTENDO_BNTX, "bntx")
 xx_nintendo_bntx *xx_nintendo_bntx_create(xx_io_device *d, int64_t b)
-{
-    xx_nintendo_bntx *r = (xx_nintendo_bntx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nintendo_bntx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nintendo_bntx, r, xx_nintendo_bntx_init, d, b)
 void xx_nintendo_bntx_destroy(xx_nintendo_bntx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

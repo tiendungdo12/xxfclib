@@ -21,6 +21,7 @@
  * records, the zlib trailer) was measured on the corpus.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/codepages/xx_codepage.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -2010,11 +2011,7 @@ void xx_clickteam_install_creator_init(xx_clickteam_install_creator *archive, xx
 }
 
 xx_clickteam_install_creator *xx_clickteam_install_creator_create(xx_io_device *device, int64_t base_address)
-{
-    xx_clickteam_install_creator *archive = (xx_clickteam_install_creator *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_clickteam_install_creator_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_clickteam_install_creator, archive, xx_clickteam_install_creator_init, device, base_address)
 
 void xx_clickteam_install_creator_destroy(xx_clickteam_install_creator *archive)
 {

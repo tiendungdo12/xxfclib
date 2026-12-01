@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://www.rfc-editor.org/rfc/rfc791.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/ip_packet/xx_ip_packet.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_network_packet.h"
@@ -20,18 +21,9 @@ done:
 }
 
 void xx_ip_packet_init(xx_ip_packet *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_IP_PACKET, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_IP_PACKET, "bin")
 xx_ip_packet *xx_ip_packet_create(xx_io_device *d, int64_t b)
-{
-    xx_ip_packet *r = (xx_ip_packet *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_ip_packet_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ip_packet, r, xx_ip_packet_init, d, b)
 void xx_ip_packet_destroy(xx_ip_packet *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

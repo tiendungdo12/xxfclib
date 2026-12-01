@@ -6,6 +6,7 @@
  * defined pixel symbols. Original palette/icon records and decoded RGBA bitmap exported; arbitrary UIL modules/procedures/includes declined. Bounded32MiB input,4096
  * components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/motif_uil/xx_motif_uil.h"
 #include "../../common/xx_component_lexer.h"
 
@@ -123,18 +124,9 @@ done:
 }
 
 void xx_motif_uil_init(xx_motif_uil *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_MOTIF_UIL, "uil");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_MOTIF_UIL, "uil")
 xx_motif_uil *xx_motif_uil_create(xx_io_device *d, int64_t at)
-{
-    xx_motif_uil *r = (xx_motif_uil *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_motif_uil_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_motif_uil, r, xx_motif_uil_init, d, at)
 void xx_motif_uil_destroy(xx_motif_uil *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

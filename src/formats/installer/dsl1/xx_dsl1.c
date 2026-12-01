@@ -4,6 +4,7 @@
  * Header/title, trailing record bytes and the exact-size trailer stay opaque;
  * installer actions, producer provenance and checksum authority are not inferred.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/dsl1/xx_dsl1.h"
 #include "../../common/xx_bounded_archive_reader.h"
 #include "../../common/xx_format_options.h"
@@ -239,11 +240,7 @@ void xx_dsl1_init(xx_dsl1 *a, xx_io_device *device, int64_t base)
     a->archive_end = -1;
 }
 xx_dsl1 *xx_dsl1_create(xx_io_device *device, int64_t base)
-{
-    xx_dsl1 *a = (xx_dsl1 *)xx_mem_alloc(sizeof(*a));
-    if (a) xx_dsl1_init(a, device, base);
-    return a;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dsl1, a, xx_dsl1_init, device, base)
 void xx_dsl1_destroy(xx_dsl1 *a)
 {
     if (a) xx_format_cleanup_extra_parameters(&a->format);

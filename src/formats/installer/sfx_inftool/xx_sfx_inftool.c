@@ -8,6 +8,7 @@
  * Legacy MRI uses a 22-byte header and ZIP local records with RSFX EOF.
  * Only self-contained MRI type 1 packages are supported; no code is run.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/sfx_inftool/xx_sfx_inftool.h"
 #include "xxfclib/io/xx_io.h"
 #include "xxfclib/memory/xx_memory.h"
@@ -421,11 +422,7 @@ void xx_sfx_inftool_init(xx_sfx_inftool *a, xx_io_device *device, int64_t base)
     a->format.free_archive_records_reading = inf_free_records;
 }
 xx_sfx_inftool *xx_sfx_inftool_create(xx_io_device *d, int64_t base)
-{
-    xx_sfx_inftool *a = (xx_sfx_inftool *)xx_mem_alloc(sizeof(*a));
-    if (a) xx_sfx_inftool_init(a, d, base);
-    return a;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_inftool, a, xx_sfx_inftool_init, d, base)
 void xx_sfx_inftool_destroy(xx_sfx_inftool *a)
 {
     if (!a) return;

@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://docs.ase-lib.org/_modules/ase/calculators/demon/demon.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/demon_input/xx_demon_input.h"
 #include "../../common/xx_quantum_chemistry_input.h"
 
@@ -74,18 +75,9 @@ done:
 }
 
 void xx_demon_input_init(xx_demon_input *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_DEMON_INPUT, "demon_input");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_DEMON_INPUT, "demon_input")
 xx_demon_input *xx_demon_input_create(xx_io_device *d, int64_t b)
-{
-    xx_demon_input *r = (xx_demon_input *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_demon_input_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_demon_input, r, xx_demon_input_init, d, b)
 void xx_demon_input_destroy(xx_demon_input *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

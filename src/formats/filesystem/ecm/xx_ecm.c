@@ -3,6 +3,7 @@
  * Neill Corlett ECM CD image stream. Grammar and sector reconstruction follow
  * XArchive/diskimages/xecmimage.cpp; P/Q parity follows ECMA-130 Annex A.
  * The unrelated legacy ECMPACKED reader retains its own identity. */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/ecm/xx_ecm.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../xx_payload_members.h"
@@ -255,11 +256,7 @@ void xx_ecm_init(xx_ecm *r, xx_io_device *d, int64_t base)
     xx_format_set_mime_type(&r->format, "application/x-ecm");
 }
 xx_ecm *xx_ecm_create(xx_io_device *d, int64_t base)
-{
-    xx_ecm *r = (xx_ecm *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_ecm_init(r, d, base);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ecm, r, xx_ecm_init, d, base)
 void xx_ecm_destroy(xx_ecm *r)
 {
     if (r) {

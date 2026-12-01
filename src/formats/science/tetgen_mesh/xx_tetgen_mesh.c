@@ -6,6 +6,7 @@
  * connectivity. Original descriptor and row records exported; node sidecars are not loaded and element references are retained, not resolved externally. Bounded32MiB
  * input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/tetgen_mesh/xx_tetgen_mesh.h"
 #include "../../common/xx_component_text.h"
 
@@ -65,18 +66,9 @@ done:
 }
 
 void xx_tetgen_mesh_init(xx_tetgen_mesh *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_TETGEN_MESH, "node");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_TETGEN_MESH, "node")
 xx_tetgen_mesh *xx_tetgen_mesh_create(xx_io_device *d, int64_t at)
-{
-    xx_tetgen_mesh *r = (xx_tetgen_mesh *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tetgen_mesh_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tetgen_mesh, r, xx_tetgen_mesh_init, d, at)
 void xx_tetgen_mesh_destroy(xx_tetgen_mesh *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -6,6 +6,7 @@
  * their separate password is in the decoded ADX configuration. Remaining
  * Deflate support members use the stub password. Every member is CRC-checked.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/sfx_ad01/xx_sfx_ad01.h"
 #include "../../common/xx_carrier_helpers.h"
 #include "xxfclib/algo/zipcrypto/xx_zipcrypto.h"
@@ -394,18 +395,9 @@ done:
 }
 
 void xx_sfx_ad01_init(xx_sfx_ad01 *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SFX_AD01, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SFX_AD01, "exe")
 xx_sfx_ad01 *xx_sfx_ad01_create(xx_io_device *d, int64_t b)
-{
-    xx_sfx_ad01 *r = (xx_sfx_ad01 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sfx_ad01_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_ad01, r, xx_sfx_ad01_init, d, b)
 void xx_sfx_ad01_destroy(xx_sfx_ad01 *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

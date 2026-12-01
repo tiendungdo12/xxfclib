@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/mongodb/specifications/blob/master/source/message/OP_MSG.md */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/mongodb_wire/xx_mongodb_wire.h"
 #include "../../common/xx_container_wire_helpers.h"
 static bool bs_doc(memory_blob *, uint64_t *, uint64_t, unsigned, unsigned *, bool);
@@ -171,18 +172,9 @@ done:
 }
 
 void xx_mongodb_wire_init(xx_mongodb_wire *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_MONGODB_WIRE, "opmsg");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_MONGODB_WIRE, "opmsg")
 xx_mongodb_wire *xx_mongodb_wire_create(xx_io_device *d, int64_t b)
-{
-    xx_mongodb_wire *r = (xx_mongodb_wire *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_mongodb_wire_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_mongodb_wire, r, xx_mongodb_wire_init, d, b)
 void xx_mongodb_wire_destroy(xx_mongodb_wire *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

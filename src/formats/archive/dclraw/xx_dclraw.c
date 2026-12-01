@@ -46,6 +46,9 @@
  * buffer of exactly the measured size and requires it to be filled, so the
  * library decoder has the last word on every byte written.
  */
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_archive_name_policy.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/dclraw/xx_dclraw.h"
 #include "../../common/xx_format_options.h"
@@ -145,14 +148,7 @@ static void xx_dclraw_vtable_destroy(Abstractformat *self);
 
 static bool dclraw_read_at(xx_io_device *device, int64_t offset, void *buffer, size_t size)
 {
-    size_t done = 0U;
-    if (!device || (!buffer && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) return false;
-    while (done < size) {
-        ssize_t amount = xx_io_read(device, (uint8_t *)buffer + done, size - done);
-        if (amount <= 0 || (size_t)amount > size - done) return false;
-        done += (size_t)amount;
-    }
-    return true;
+    return (buffer || size == 0U) && xx_format_read_exact_abs(device, offset, buffer, size, SIZE_MAX);
 }
 
 static bool dclraw_prelude_ok(const uint8_t *bytes)
@@ -164,20 +160,7 @@ static bool dclraw_prelude_ok(const uint8_t *bytes)
  * path; anything else makes the member invalid rather than renamed. */
 static bool dclraw_safe_output_name(const char *name)
 {
-    const char *segment;
-    const char *at;
-    if (!name || !name[0] || name[0] == '/' || name[0] == '\\' || name[1] == ':') return false;
-    segment = name;
-    for (at = name;; ++at) {
-        unsigned char c = (unsigned char)*at;
-        if (c == ':' || c == '<' || c == '>' || c == '"' || c == '|' || c == '?' || c == '*' || (c != 0U && c < 0x20U)) return false;
-        if (c == '/' || c == '\\' || c == 0U) {
-            size_t length = (size_t)(at - segment);
-            if (length == 0U || (length == 1U && segment[0] == '.') || (length == 2U && segment[0] == '.' && segment[1] == '.')) return false;
-            if (c == 0U) return true;
-            segment = at + 1;
-        }
-    }
+    return xx_archive_name_policy_ok(name, XX_NAME_LEGACY_COMPONENTS);
 }
 
 static void dclraw_stream_free(void *opaque)
@@ -591,50 +574,17 @@ fail:
 }
 
 void xx_dclraw_init(xx_dclraw *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_DCLRAW_FILE_TYPE;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-pkware-dcl");
-    xx_format_set_extension(&archive->format, "dcl");
-    archive->format.check_is_valid = xx_dclraw_check_is_valid;
-    archive->format.handle_base_info = xx_dclraw_handle_base_info;
-    archive->format.get_format_size = xx_dclraw_get_format_size;
-    archive->format.get_number_of_archive_records = xx_dclraw_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_dclraw_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_dclraw_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_dclraw_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_dclraw_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_dclraw_free_archive_records_reading;
-    archive->format.destroy = xx_dclraw_vtable_destroy;
-    archive->archive_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_DCLRAW_FILE_TYPE,
+    "application/x-pkware-dcl", "dcl", xx_dclraw, archive->format.destroy = xx_dclraw_vtable_destroy; archive->archive_end = -1;)
 
 xx_dclraw *xx_dclraw_create(xx_io_device *device, int64_t base_address)
-{
-    xx_dclraw *archive = (xx_dclraw *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_dclraw_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dclraw, archive, xx_dclraw_init, device, base_address)
 
 void xx_dclraw_destroy(xx_dclraw *archive)
-{
-    if (!archive) return;
-    if (archive->format.close) archive->format.close(&archive->format);
-    xx_format_cleanup_extra_parameters(&archive->format);
-    archive->number_of_records = 0U;
-}
+XX_ARCHIVE_DESTROY_BODY(archive)
 
 void xx_dclraw_free(xx_dclraw *archive)
-{
-    if (!archive) return;
-    xx_dclraw_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_dclraw_destroy)
 
 static void xx_dclraw_vtable_destroy(Abstractformat *self)
 {
@@ -682,27 +632,17 @@ uint64_t xx_dclraw_get_number_of_archive_records(Abstractformat *format, xx_pd_s
     return format->is_valid ? ((xx_dclraw *)format)->number_of_records : 0U;
 }
 
-xx_archive_record_state *xx_dclraw_create_archive_records_reading(Abstractformat *format, const xx_list_s *options, xx_pd_struct *pd)
+static dclraw_stream *xx_dclraw_parse_records(Abstractformat *self, xx_pd_struct *pd)
 {
     dclraw_stream *stream;
-    xx_archive_record_state *state;
-    if (!dclraw_parse(format, pd, &stream)) return NULL;
-    state = (xx_archive_record_state *)xx_mem_alloc(sizeof(*state));
-    if (!state) {
-        dclraw_stream_free(stream);
-        return NULL;
-    }
-    xx_archive_record_state_init(state, format);
-    state->internal_state = stream;
-    state->free_internal = dclraw_stream_free;
-    state->total_records = (int64_t)stream->count;
-    if (!xx_format_append_options(&state->options, options) || !dclraw_set_record(&state->current_record, &stream->items[0])) {
-        xx_archive_record_state_free(state);
-        return NULL;
-    }
-    state->has_record = true;
-    state->current_index = 0;
-    return state;
+    if (!dclraw_parse(self, pd, &stream)) return NULL;
+    return stream;
+}
+
+xx_archive_record_state *xx_dclraw_create_archive_records_reading(Abstractformat *format, const xx_list_s *options, xx_pd_struct *pd)
+{
+    Abstractformat *self = format;
+    XX_ARCHIVE_RECORDS_CREATE_BODY(dclraw_stream, xx_dclraw_parse_records, dclraw_stream_free, dclraw_set_record)
 }
 
 const xx_archive_record *xx_dclraw_get_current_archive_record(Abstractformat *format, xx_archive_record_state *state)

@@ -3,6 +3,7 @@
  * Output aliases follow a strict flat-ASCII File0..FileN metadata policy.
  * Package installation, OEM names and producer provenance are not inferred.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/dpc/xx_dpc.h"
 #include "../../common/xx_bounded_archive_reader.h"
 #include "../../common/xx_format_options.h"
@@ -312,22 +313,13 @@ void xx_dpc_init(xx_dpc *a, xx_io_device *device, int64_t base)
     a->archive_end = -1;
 }
 xx_dpc *xx_dpc_create(xx_io_device *device, int64_t base)
-{
-    xx_dpc *a = (xx_dpc *)xx_mem_alloc(sizeof(*a));
-    if (a) xx_dpc_init(a, device, base);
-    return a;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dpc, a, xx_dpc_init, device, base)
 void xx_dpc_destroy(xx_dpc *a)
 {
     if (a) xx_format_cleanup_extra_parameters(&a->format);
 }
 void xx_dpc_free(xx_dpc *a)
-{
-    if (a) {
-        xx_dpc_destroy(a);
-        xx_mem_free(a);
-    }
-}
+XX_ARCHIVE_FREE_BODY(a, xx_dpc_destroy)
 bool xx_dpc_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     dpc_info *i;

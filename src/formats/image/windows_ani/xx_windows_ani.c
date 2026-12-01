@@ -7,6 +7,7 @@
  * The stored icon chunks are complete .cur/.ico files, so no image pixels
  * need to be rewritten to extract animation frames exactly.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/windows_ani/xx_windows_ani.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -147,11 +148,7 @@ void xx_windows_ani_init(xx_windows_ani *reader, xx_io_device *device, int64_t b
 }
 
 xx_windows_ani *xx_windows_ani_create(xx_io_device *device, int64_t base_address)
-{
-    xx_windows_ani *reader = (xx_windows_ani *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_windows_ani_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_windows_ani, reader, xx_windows_ani_init, device, base_address)
 
 void xx_windows_ani_destroy(xx_windows_ani *reader)
 {

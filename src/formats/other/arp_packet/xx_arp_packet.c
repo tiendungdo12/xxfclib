@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://www.rfc-editor.org/rfc/rfc826.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/arp_packet/xx_arp_packet.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_network_packet.h"
@@ -22,18 +23,9 @@ done:
 }
 
 void xx_arp_packet_init(xx_arp_packet *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ARP_PACKET, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ARP_PACKET, "bin")
 xx_arp_packet *xx_arp_packet_create(xx_io_device *d, int64_t b)
-{
-    xx_arp_packet *r = (xx_arp_packet *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_arp_packet_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_arp_packet, r, xx_arp_packet_init, d, b)
 void xx_arp_packet_destroy(xx_arp_packet *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

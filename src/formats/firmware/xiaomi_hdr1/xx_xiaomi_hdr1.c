@@ -1,3 +1,4 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
@@ -5,6 +6,7 @@
 /* Layout from unblob's hdr1 handler (unblob/handlers/archive/xiaomi/hdr.py,
  * MIT); the code below is written from that structure description. */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/firmware/xiaomi_hdr1/xx_xiaomi_hdr1.h"
 #include "../../common/xx_format_options.h"
@@ -271,11 +273,7 @@ void xx_xiaomi_hdr1_init(xx_xiaomi_hdr1 *hdr, xx_io_device *dev, int64_t base_ad
 }
 
 xx_xiaomi_hdr1 *xx_xiaomi_hdr1_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_xiaomi_hdr1 *hdr = (xx_xiaomi_hdr1 *)xx_mem_alloc(sizeof(*hdr));
-    if (hdr) xx_xiaomi_hdr1_init(hdr, dev, base_address);
-    return hdr;
-}
+XX_ARCHIVE_CREATE_BODY(xx_xiaomi_hdr1, hdr, xx_xiaomi_hdr1_init, dev, base_address)
 
 void xx_xiaomi_hdr1_destroy(xx_xiaomi_hdr1 *hdr)
 {
@@ -348,14 +346,12 @@ bool xx_xiaomi_hdr1_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_xiaomi_hdr1_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_xiaomi_hdr1_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return ((xx_xiaomi_hdr1 *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_xiaomi_hdr1 *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_xiaomi_hdr1_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

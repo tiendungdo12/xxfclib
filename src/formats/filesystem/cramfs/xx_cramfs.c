@@ -2,6 +2,9 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/filesystem/cramfs/xx_cramfs.h"
 #include "../../common/xx_format_options.h"
@@ -66,6 +69,8 @@
 /* A directory payload is read into memory whole; 24 bits caps it at 16 MiB,
  * which is small enough to allocate but large enough to be worth refusing
  * when it cannot possibly be backed by the file. */
+#include "../../xx_filesystem_safe_name.h"
+#include "../../xx_format_arithmetic.h"
 #define XX_CRAMFS_MAX_DIR_SIZE (16U * 1024U * 1024U)
 
 typedef struct xx_cramfs_inode_s {
@@ -129,26 +134,12 @@ static void xx_cramfs_vtable_destroy(Abstractformat *self);
 
 static bool xx_cramfs_read_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    uint8_t *out = (uint8_t *)data;
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t got = xx_io_read(device, out + done, size - done);
-        if (got <= 0 || (size_t)got > size - done) return false;
-        done += (size_t)got;
-    }
-    return true;
+    return (data != NULL || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 static bool xx_cramfs_add(int64_t left, uint64_t right, int64_t *result)
 {
-    if (!result || left < 0 || right > (uint64_t)(INT64_MAX - left)) {
-        return false;
-    }
-    *result = left + (int64_t)right;
-    return true;
+    return xx_format_add_nonnegative(left, right, result);
 }
 
 /* True when [offset, offset + size) lies inside [0, total_size). */
@@ -290,25 +281,7 @@ static bool xx_cramfs_append_entry(xx_cramfs_private *parsed, xx_cramfs_entry *e
  * rejected here even though a cramfs image may legally carry it. */
 static bool xx_cramfs_safe_name(const char *name)
 {
-    const char *component;
-    const char *cursor;
-    if (!name || !name[0] || name[0] == '/' || name[0] == '\\') return false;
-    component = name;
-    for (cursor = name;; ++cursor) {
-        unsigned char ch = (unsigned char)*cursor;
-        if (ch == ':' || ch == '<' || ch == '>' || ch == '"' || ch == '|' || ch == '?' || ch == '*' || (ch != 0U && ch < 32U)) {
-            return false;
-        }
-        if (ch == '/' || ch == '\\' || ch == 0U) {
-            size_t length = (size_t)(cursor - component);
-            if (length == 0U || (length == 1U && component[0] == '.') || (length == 2U && component[0] == '.' && component[1] == '.') || component[length - 1U] == ' ' ||
-                component[length - 1U] == '.') {
-                return false;
-            }
-            if (ch == 0U) return true;
-            component = cursor + 1;
-        }
-    }
+    return xx_filesystem_safe_component_path(name);
 }
 
 /* Parse-time check, deliberately looser than xx_cramfs_safe_name: a directory
@@ -808,35 +781,11 @@ static void xx_cramfs_archive_stream_free(void *pointer)
 /* ------------------------------------------------------------ lifetime --- */
 
 void xx_cramfs_init(xx_cramfs *cramfs, xx_io_device *dev, int64_t base_address)
-{
-    if (!cramfs) return;
-    xx_mem_zero(cramfs, sizeof(*cramfs));
-    xx_format_init(&cramfs->format, dev, base_address);
-    cramfs->format.endian = XX_ENDIAN_LITTLE;
-    cramfs->format.file_type = XX_CRAMFS_FILE_TYPE;
-    cramfs->format.format_type = XX_TYPE_ARCHIVE;
-    cramfs->format.is_archive = true;
-    xx_format_set_mime_type(&cramfs->format, "application/x-cramfs");
-    xx_format_set_extension(&cramfs->format, "cramfs");
-    cramfs->format.check_is_valid = xx_cramfs_check_is_valid;
-    cramfs->format.handle_base_info = xx_cramfs_handle_base_info;
-    cramfs->format.get_format_size = xx_cramfs_get_format_size;
-    cramfs->format.get_number_of_archive_records = xx_cramfs_get_number_of_archive_records;
-    cramfs->format.create_archive_records_reading = xx_cramfs_create_archive_records_reading;
-    cramfs->format.get_current_archive_record = xx_cramfs_get_current_archive_record;
-    cramfs->format.unpack_current_archive_record = xx_cramfs_unpack_current_archive_record;
-    cramfs->format.archive_record_move_to_next = xx_cramfs_archive_record_move_to_next;
-    cramfs->format.free_archive_records_reading = xx_cramfs_free_archive_records_reading;
-    cramfs->format.destroy = xx_cramfs_vtable_destroy;
-    cramfs->archive_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(cramfs, dev, base_address, XX_ENDIAN_LITTLE, XX_CRAMFS_FILE_TYPE,
+    "application/x-cramfs", "cramfs", xx_cramfs, cramfs->format.destroy = xx_cramfs_vtable_destroy; cramfs->archive_end = -1;)
 
 xx_cramfs *xx_cramfs_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_cramfs *cramfs = (xx_cramfs *)xx_mem_alloc(sizeof(*cramfs));
-    if (cramfs) xx_cramfs_init(cramfs, dev, base_address);
-    return cramfs;
-}
+XX_ARCHIVE_CREATE_BODY(xx_cramfs, cramfs, xx_cramfs_init, dev, base_address)
 
 void xx_cramfs_destroy(xx_cramfs *cramfs)
 {
@@ -919,18 +868,12 @@ bool xx_cramfs_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_cramfs_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_cramfs_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return 0U;
-    }
-    return ((xx_cramfs *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_cramfs *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_cramfs_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

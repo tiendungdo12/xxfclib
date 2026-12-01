@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/ros/ros_comm/blob/noetic-devel/tools/rosbag/src/rosbag/bag.py */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/rosbag1/xx_rosbag1.h"
 #include "../../common/xx_memory_blob.h"
 
@@ -231,18 +232,9 @@ done:
 }
 
 void xx_rosbag1_init(xx_rosbag1 *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ROSBAG1, "rosbag1");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ROSBAG1, "rosbag1")
 xx_rosbag1 *xx_rosbag1_create(xx_io_device *d, int64_t b)
-{
-    xx_rosbag1 *r = (xx_rosbag1 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_rosbag1_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_rosbag1, r, xx_rosbag1_init, d, b)
 void xx_rosbag1_destroy(xx_rosbag1 *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

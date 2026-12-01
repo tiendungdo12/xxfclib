@@ -4,6 +4,7 @@
  * Bounded input256MiB, output1GiB, substream blocks16MiB. Decode stages the
  * complete result before publishing; each chunk CRC and physical byte is checked.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/rzip/xx_rzip.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -259,22 +260,13 @@ void xx_rzip_init(xx_rzip *r, xx_io_device *d, int64_t b)
     }
 }
 xx_rzip *xx_rzip_create(xx_io_device *d, int64_t b)
-{
-    xx_rzip *r = (xx_rzip *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_rzip_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_rzip, r, xx_rzip_init, d, b)
 void xx_rzip_destroy(xx_rzip *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_rzip_free(xx_rzip *r)
-{
-    if (r) {
-        xx_rzip_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_rzip_destroy)
 bool xx_rzip_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     int64_t saved;

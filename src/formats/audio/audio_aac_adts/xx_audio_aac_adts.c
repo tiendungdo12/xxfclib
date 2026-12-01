@@ -5,6 +5,7 @@
  * extents are checked; original ADTS frames are exported. MPEG2, CRC-protected/multiple-block frames, explicit program configurations, ID3 wrappers and AAC element
  * decoding are unsupported. File limit64MiB, member limit4096. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/audio_aac_adts/xx_audio_aac_adts.h"
 #include "../../common/xx_audiovisual_components.h"
 static bool audiovisual_quick(Abstractformat *f, uint64_t n)
@@ -37,18 +38,9 @@ static bool audiovisual_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_audio_aac_adts_init(xx_audio_aac_adts *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_AUDIO_AAC_ADTS, "aac");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_AUDIO_AAC_ADTS, "aac")
 xx_audio_aac_adts *xx_audio_aac_adts_create(xx_io_device *d, int64_t at)
-{
-    xx_audio_aac_adts *r = (xx_audio_aac_adts *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_audio_aac_adts_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_audio_aac_adts, r, xx_audio_aac_adts_init, d, at)
 void xx_audio_aac_adts_destroy(xx_audio_aac_adts *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

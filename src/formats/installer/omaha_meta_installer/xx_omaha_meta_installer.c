@@ -14,6 +14,7 @@
  * resource that holds an image (<name>.exe) and every "XML" one (<name>.xml);
  * the "GOOGLEUPDATE" tag is required. Nothing is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/omaha_meta_installer/xx_omaha_meta_installer.h"
 #include "../../common/xx_executable_carrier.h"
 #include "../../common/xx_pe_resource_walk.h"
@@ -63,18 +64,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_omaha_meta_installer_init(xx_omaha_meta_installer *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_OMAHA_META_INSTALLER, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_OMAHA_META_INSTALLER, "exe")
 xx_omaha_meta_installer *xx_omaha_meta_installer_create(xx_io_device *d, int64_t b)
-{
-    xx_omaha_meta_installer *r = (xx_omaha_meta_installer *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_omaha_meta_installer_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_omaha_meta_installer, r, xx_omaha_meta_installer_init, d, b)
 void xx_omaha_meta_installer_destroy(xx_omaha_meta_installer *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

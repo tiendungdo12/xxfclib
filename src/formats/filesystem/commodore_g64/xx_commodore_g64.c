@@ -5,6 +5,7 @@
 /* Layout: https://vice-emu.sourceforge.io/vice_17.html
  * G64 version 0, up to 84 half-tracks; exports bounded GCR tracks and optional speed maps. No GCR sector/filesystem decoding.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/commodore_g64/xx_commodore_g64.h"
 #include "../../common/xx_retro_disk_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -60,18 +61,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_commodore_g64_init(xx_commodore_g64 *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_COMMODORE_G64, "g64");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_COMMODORE_G64, "g64")
 xx_commodore_g64 *xx_commodore_g64_create(xx_io_device *d, int64_t b)
-{
-    xx_commodore_g64 *r = (xx_commodore_g64 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_commodore_g64_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_commodore_g64, r, xx_commodore_g64_init, d, b)
 void xx_commodore_g64_destroy(xx_commodore_g64 *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

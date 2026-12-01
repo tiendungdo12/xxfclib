@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://www.mathworks.com/help/pdf_doc/matlab/matfile_format.pdf */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/matlab_mat4/xx_matlab_mat4.h"
 #include "../../common/xx_numeric_values.h"
 
@@ -57,18 +58,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_matlab_mat4_init(xx_matlab_mat4 *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_MATLAB_MAT4, "matlab_mat4");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_MATLAB_MAT4, "matlab_mat4")
 xx_matlab_mat4 *xx_matlab_mat4_create(xx_io_device *d, int64_t b)
-{
-    xx_matlab_mat4 *r = (xx_matlab_mat4 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_matlab_mat4_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_matlab_mat4, r, xx_matlab_mat4_init, d, b)
 void xx_matlab_mat4_destroy(xx_matlab_mat4 *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

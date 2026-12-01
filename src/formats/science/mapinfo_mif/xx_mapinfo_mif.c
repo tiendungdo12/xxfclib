@@ -6,6 +6,7 @@
  * coordinates, checked counts/closed rings and typed pen/brush/symbol metadata. Original descriptor and geometry components exported; external MID attributes/complex
  * projection/collection/text extensions declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/mapinfo_mif/xx_mapinfo_mif.h"
 #include "../../common/xx_component_text.h"
 
@@ -141,18 +142,9 @@ static bool mesh_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b, u
 }
 
 void xx_mapinfo_mif_init(xx_mapinfo_mif *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_MAPINFO_MIF, "mif");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_MAPINFO_MIF, "mif")
 xx_mapinfo_mif *xx_mapinfo_mif_create(xx_io_device *d, int64_t at)
-{
-    xx_mapinfo_mif *r = (xx_mapinfo_mif *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_mapinfo_mif_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_mapinfo_mif, r, xx_mapinfo_mif_init, d, at)
 void xx_mapinfo_mif_destroy(xx_mapinfo_mif *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

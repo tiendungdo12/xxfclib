@@ -4,6 +4,7 @@
  * https://github.com/webmproject/libvpx/blob/main/ivfenc.c and ivfdec.c.
  * Lists and extracts stored coded video packets; it does not decode video.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/video/ivf/xx_ivf.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -64,11 +65,7 @@ void xx_ivf_init(xx_ivf *reader, xx_io_device *device, int64_t base)
 }
 
 xx_ivf *xx_ivf_create(xx_io_device *device, int64_t base)
-{
-    xx_ivf *reader = (xx_ivf *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_ivf_init(reader, device, base);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ivf, reader, xx_ivf_init, device, base)
 
 void xx_ivf_destroy(xx_ivf *reader)
 {

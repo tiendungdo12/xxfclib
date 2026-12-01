@@ -4,6 +4,7 @@
  * Softimage PIC1.0/1.6 8/16-bit RGB/RGBA scanline packet descriptors with complete stored/pure-RLE/mixed-RLE channel packet runs and exact image extent. Original header
  * and encoded scanlines exported; unsupported fields/channel combinations and rendering refused. Limits64MiB input,4096 components; encoded assets are never executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/softimage_pic/xx_softimage_pic.h"
 #include "../../common/xx_component_binary.h"
 
@@ -96,18 +97,9 @@ static bool model_image_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_softimage_pic_init(xx_softimage_pic *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_SOFTIMAGE_PIC, "pic");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_SOFTIMAGE_PIC, "pic")
 xx_softimage_pic *xx_softimage_pic_create(xx_io_device *d, int64_t at)
-{
-    xx_softimage_pic *r = (xx_softimage_pic *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_softimage_pic_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_softimage_pic, r, xx_softimage_pic_init, d, at)
 void xx_softimage_pic_destroy(xx_softimage_pic *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -32,6 +32,7 @@
  * itself leaves that choice to its -2trans switch. The record chain ends
  * at the end of the file or at the Authenticode table. Nothing is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/installshield_script_setup/xx_installshield_script_setup.h"
 #include "../../common/xx_executable_carrier.h"
 #include "xxfclib/algo/deflate/xx_deflate.h"
@@ -222,18 +223,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_installshield_script_setup_init(xx_installshield_script_setup *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_INSTALLSHIELD_SCRIPT_SETUP, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_INSTALLSHIELD_SCRIPT_SETUP, "exe")
 xx_installshield_script_setup *xx_installshield_script_setup_create(xx_io_device *d, int64_t b)
-{
-    xx_installshield_script_setup *r = (xx_installshield_script_setup *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_installshield_script_setup_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_installshield_script_setup, r, xx_installshield_script_setup_init, d, b)
 void xx_installshield_script_setup_destroy(xx_installshield_script_setup *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

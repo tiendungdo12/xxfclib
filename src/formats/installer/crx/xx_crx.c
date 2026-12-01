@@ -4,6 +4,7 @@
  * CRX3 framing: exports protobuf header and validated nested ZIP archive.
  * Signature fields are structurally checked; trust/signatures are not verified.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/crx/xx_crx.h"
 #include "xxfclib/formats/archive/zip/xx_zip.h"
 #include "../../common/xx_carrier_helpers.h"
@@ -160,18 +161,9 @@ done:
 }
 
 void xx_crx_init(xx_crx *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_CRX, "crx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_CRX, "crx")
 xx_crx *xx_crx_create(xx_io_device *d, int64_t b)
-{
-    xx_crx *r = (xx_crx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_crx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_crx, r, xx_crx_init, d, b)
 void xx_crx_destroy(xx_crx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -18,6 +18,7 @@
  * short keeps the complete items in front of the cut.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/codepages/xx_codepage.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -666,11 +667,7 @@ void xx_ms_dos_backup2_init(xx_ms_dos_backup2 *archive, xx_io_device *device, in
 }
 
 xx_ms_dos_backup2 *xx_ms_dos_backup2_create(xx_io_device *device, int64_t base_address)
-{
-    xx_ms_dos_backup2 *archive = (xx_ms_dos_backup2 *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_ms_dos_backup2_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ms_dos_backup2, archive, xx_ms_dos_backup2_init, device, base_address)
 
 void xx_ms_dos_backup2_destroy(xx_ms_dos_backup2 *archive)
 {
@@ -693,11 +690,7 @@ void xx_ms_dos_backup2_destroy(xx_ms_dos_backup2 *archive)
 }
 
 void xx_ms_dos_backup2_free(xx_ms_dos_backup2 *archive)
-{
-    if (!archive) return;
-    xx_ms_dos_backup2_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_ms_dos_backup2_destroy)
 
 bool xx_ms_dos_backup2_check_is_valid(Abstractformat *format, xx_pd_struct *pd)
 {

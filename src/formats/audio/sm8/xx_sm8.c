@@ -4,6 +4,7 @@
  * Stored mono unsigned 8-bit PCM; the original PIT divisor is retained in
  * the separately extractable header. No playback or PCM conversion occurs.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/sm8/xx_sm8.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -34,11 +35,7 @@ void xx_sm8_init(xx_sm8 *r, xx_io_device *d, int64_t b)
     }
 }
 xx_sm8 *xx_sm8_create(xx_io_device *d, int64_t b)
-{
-    xx_sm8 *r = (xx_sm8 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sm8_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sm8, r, xx_sm8_init, d, b)
 void xx_sm8_destroy(xx_sm8 *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

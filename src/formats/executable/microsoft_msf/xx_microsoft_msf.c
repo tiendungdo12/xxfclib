@@ -9,6 +9,7 @@
  * Payloads are never executed.
  */
 /* Primary layout: https://llvm.org/docs/PDB/MsfFile.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/microsoft_msf/xx_microsoft_msf.h"
 #include "xxfclib/formats/executable/microsoft_pdb/xx_microsoft_pdb.h"
 #include "../../common/xx_container_codec_helpers.h"
@@ -291,18 +292,9 @@ done:
     return ok;
 }
 void xx_microsoft_msf_init(xx_microsoft_msf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_MICROSOFT_MSF, "pdb");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_MICROSOFT_MSF, "pdb")
 xx_microsoft_msf *xx_microsoft_msf_create(xx_io_device *d, int64_t b)
-{
-    xx_microsoft_msf *r = (xx_microsoft_msf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_microsoft_msf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_microsoft_msf, r, xx_microsoft_msf_init, d, b)
 void xx_microsoft_msf_destroy(xx_microsoft_msf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

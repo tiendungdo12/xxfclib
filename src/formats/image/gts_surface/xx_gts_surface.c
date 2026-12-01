@@ -5,6 +5,7 @@
  * GNU GTS ASCII base classes: complete declared vertex/edge/triangle tables, finite coordinates and valid distinct local edge/vertex references forming each triangle.
  * Original typed tables exported; custom per-object attributes and progressive surfaces declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/gts_surface/xx_gts_surface.h"
 #include "../../common/xx_component_lexer.h"
 
@@ -96,18 +97,9 @@ done:
 }
 
 void xx_gts_surface_init(xx_gts_surface *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_GTS_SURFACE, "gts");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_GTS_SURFACE, "gts")
 xx_gts_surface *xx_gts_surface_create(xx_io_device *d, int64_t at)
-{
-    xx_gts_surface *r = (xx_gts_surface *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gts_surface_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gts_surface, r, xx_gts_surface_init, d, at)
 void xx_gts_surface_destroy(xx_gts_surface *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Apple Img3 tagged firmware container. DATA is an opaque stored payload;
  * key material and signature tags are metadata, not additional members. */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/firmware/img3/xx_img3.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -43,11 +44,7 @@ void xx_img3_init(xx_img3 *r, xx_io_device *d, int64_t base)
     pm_init(&r->format, d, base, XX_IMG3_FILE_TYPE, "img3");
 }
 xx_img3 *xx_img3_create(xx_io_device *d, int64_t base)
-{
-    xx_img3 *r = (xx_img3 *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_img3_init(r, d, base);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_img3, r, xx_img3_init, d, base)
 void xx_img3_free(xx_img3 *r)
 {
     if (r) {

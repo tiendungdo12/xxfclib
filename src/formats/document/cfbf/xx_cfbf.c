@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * General CFBF face of the shared Binder/compound-file parser. No additional
  * global autodetection priority is introduced by this selected reader. */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/document/cfbf/xx_cfbf.h"
 #include "xxfclib/memory/xx_memory.h"
 
@@ -28,11 +29,7 @@ void xx_cfbf_init(xx_cfbf *r, xx_io_device *device, int64_t base)
     r->archive_end = -1;
 }
 xx_cfbf *xx_cfbf_create(xx_io_device *d, int64_t base)
-{
-    xx_cfbf *r = (xx_cfbf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_cfbf_init(r, d, base);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_cfbf, r, xx_cfbf_init, d, base)
 void xx_cfbf_destroy(xx_cfbf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

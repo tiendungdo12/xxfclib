@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Freeze/Melt 1.x and 2.x adaptive Huffman streams.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/freeze/xx_freeze.h"
 #include "../../xx_payload_members.h"
 bool xx_freeze_decode(const uint8_t *, size_t, uint8_t **, size_t *, xx_pd_struct *);
@@ -26,29 +27,15 @@ done:
     return ok;
 }
 void xx_freeze_init(xx_freeze *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_FREEZE, "frz");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_FREEZE, "frz")
 xx_freeze *xx_freeze_create(xx_io_device *d, int64_t b)
-{
-    xx_freeze *r = (xx_freeze *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_freeze_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_freeze, r, xx_freeze_init, d, b)
 void xx_freeze_destroy(xx_freeze *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
 }
 void xx_freeze_free(xx_freeze *r)
-{
-    if (r) {
-        xx_freeze_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_freeze_destroy)
 bool xx_freeze_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return pm_valid(f, pd);

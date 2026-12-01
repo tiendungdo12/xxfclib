@@ -3,6 +3,7 @@
  * Bounded primary grammar. Payloads are never executed.
  */
 /* Primary: https://ftp.gnu.org/gnu/gdbm/gdbm-1.24.tar.gz */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/database/gdbm_dump/xx_gdbm_dump.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_protocol_framing.h"
@@ -109,18 +110,9 @@ done:
 }
 
 void xx_gdbm_dump_init(xx_gdbm_dump *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GDBM_DUMP, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GDBM_DUMP, "bin")
 xx_gdbm_dump *xx_gdbm_dump_create(xx_io_device *d, int64_t b)
-{
-    xx_gdbm_dump *r = (xx_gdbm_dump *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gdbm_dump_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gdbm_dump, r, xx_gdbm_dump_init, d, b)
 void xx_gdbm_dump_destroy(xx_gdbm_dump *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

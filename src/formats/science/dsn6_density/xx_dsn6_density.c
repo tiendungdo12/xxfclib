@@ -6,6 +6,7 @@
  * descriptor words must be zero; brick padding outside declared extents is retained unchanged. Original descriptor and encoded density bricks exported; no resampling and
  * no external map dependencies. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/dsn6_density/xx_dsn6_density.h"
 #include "../../common/xx_component_lexer.h"
 
@@ -80,18 +81,9 @@ static bool scene_bitmap_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_dsn6_density_init(xx_dsn6_density *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_DSN6_DENSITY, "dsn6");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_DSN6_DENSITY, "dsn6")
 xx_dsn6_density *xx_dsn6_density_create(xx_io_device *d, int64_t at)
-{
-    xx_dsn6_density *r = (xx_dsn6_density *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_dsn6_density_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dsn6_density, r, xx_dsn6_density_init, d, at)
 void xx_dsn6_density_destroy(xx_dsn6_density *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

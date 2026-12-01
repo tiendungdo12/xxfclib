@@ -20,6 +20,7 @@
  * compiler line. The name alone is not taken as proof: a tagged resource
  * must hold text. Nothing is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/autohotkey_compiled/xx_autohotkey_compiled.h"
 #include "../../common/xx_executable_carrier.h"
 #include "../../common/xx_pe_resource_walk.h"
@@ -89,18 +90,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_autohotkey_compiled_init(xx_autohotkey_compiled *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AUTOHOTKEY_COMPILED, "exe");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AUTOHOTKEY_COMPILED, "exe")
 xx_autohotkey_compiled *xx_autohotkey_compiled_create(xx_io_device *d, int64_t b)
-{
-    xx_autohotkey_compiled *r = (xx_autohotkey_compiled *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_autohotkey_compiled_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_autohotkey_compiled, r, xx_autohotkey_compiled_init, d, b)
 void xx_autohotkey_compiled_destroy(xx_autohotkey_compiled *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

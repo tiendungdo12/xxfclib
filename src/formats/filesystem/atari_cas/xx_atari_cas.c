@@ -4,6 +4,7 @@
  * Reference: https://github.com/atari800/atari800/blob/master/src/img_tape.c
  * No payload execution, machine restoration or synthesized audio.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/atari_cas/xx_atari_cas.h"
 #include "../../common/xx_retro_tape_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -50,18 +51,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return ok;
 }
 void xx_atari_cas_init(xx_atari_cas *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ATARI_CAS, "atari_cas");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ATARI_CAS, "atari_cas")
 xx_atari_cas *xx_atari_cas_create(xx_io_device *d, int64_t b)
-{
-    xx_atari_cas *r = (xx_atari_cas *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_atari_cas_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_atari_cas, r, xx_atari_cas_init, d, b)
 void xx_atari_cas_destroy(xx_atari_cas *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

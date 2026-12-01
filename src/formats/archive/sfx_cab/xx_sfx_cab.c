@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/sfx/xsfx.cpp
  * Bounded independent carrier/container parser. No payload execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/sfx_cab/xx_sfx_cab.h"
 #include "../../common/xx_executable_carrier.h"
 #include "../../common/xx_pe_resource_locator.h"
@@ -434,11 +435,7 @@ void xx_sfx_cab_init(xx_sfx_cab *archive, xx_io_device *device, int64_t base_add
 }
 
 xx_sfx_cab *xx_sfx_cab_create(xx_io_device *device, int64_t base_address)
-{
-    xx_sfx_cab *archive = (xx_sfx_cab *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_sfx_cab_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_cab, archive, xx_sfx_cab_init, device, base_address)
 
 void xx_sfx_cab_destroy(xx_sfx_cab *archive)
 {
@@ -450,11 +447,7 @@ void xx_sfx_cab_destroy(xx_sfx_cab *archive)
 }
 
 void xx_sfx_cab_free(xx_sfx_cab *archive)
-{
-    if (!archive) return;
-    xx_sfx_cab_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_sfx_cab_destroy)
 
 bool xx_sfx_cab_check_is_valid(Abstractformat *format, xx_pd_struct *pd)
 {

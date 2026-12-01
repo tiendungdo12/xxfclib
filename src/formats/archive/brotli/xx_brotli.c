@@ -1,7 +1,11 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
+#include "../../xx_format_small_templates.h"
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/brotli/xx_brotli.h"
 #include "../../common/xx_format_options.h"
@@ -32,18 +36,7 @@ static bool xx_brotli_read_exact_at(xx_io_device *device, int64_t offset, void *
 }
 
 static bool xx_brotli_write_all(xx_io_device *device, const void *data, size_t size, xx_pd_struct *pd)
-{
-    size_t done = 0U;
-    if (!device || (!data && size != 0U)) return false;
-    while (done < size) {
-        ssize_t amount;
-        if (pd && xx_pd_is_stopped(pd)) return false;
-        amount = xx_io_write(device, (const uint8_t *)data + done, size - done);
-        if (amount <= 0 || (size_t)amount > size - done) return false;
-        done += (size_t)amount;
-    }
-    return true;
-}
+{ return xx_format_write_all(device, data, size, pd); }
 
 static bool xx_brotli_decode_stream(Abstractformat *self, xx_io_device *destination, uint64_t *uncompressed_size, int64_t *stream_size, xx_pd_struct *pd)
 {
@@ -94,35 +87,11 @@ static bool xx_brotli_populate_record(Abstractformat *self, xx_archive_record *r
 }
 
 void xx_brotli_init(xx_brotli *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_FILE_TYPE_BROTLI;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-brotli");
-    xx_format_set_extension(&archive->format, "br");
-    archive->format.check_is_valid = xx_brotli_check_is_valid;
-    archive->format.handle_base_info = xx_brotli_handle_base_info;
-    archive->format.get_format_size = xx_brotli_get_format_size;
-    archive->format.get_number_of_archive_records = xx_brotli_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_brotli_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_brotli_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_brotli_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_brotli_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_brotli_free_archive_records_reading;
-    archive->format.destroy = xx_brotli_vtable_destroy;
-    archive->stream_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_FILE_TYPE_BROTLI,
+    "application/x-brotli", "br", xx_brotli, archive->format.destroy = xx_brotli_vtable_destroy; archive->stream_end = -1;)
 
 xx_brotli *xx_brotli_create(xx_io_device *device, int64_t base_address)
-{
-    xx_brotli *archive = (xx_brotli *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_brotli_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_brotli, archive, xx_brotli_init, device, base_address)
 
 void xx_brotli_destroy(xx_brotli *archive)
 {
@@ -139,11 +108,7 @@ static void xx_brotli_vtable_destroy(Abstractformat *self)
 }
 
 void xx_brotli_free(xx_brotli *archive)
-{
-    if (!archive) return;
-    xx_brotli_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_brotli_destroy)
 
 bool xx_brotli_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
@@ -192,8 +157,7 @@ bool xx_brotli_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_brotli_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_brotli_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
@@ -236,11 +200,7 @@ const xx_archive_record *xx_brotli_get_current_archive_record(Abstractformat *se
 
 bool xx_brotli_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) return false;
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 
 bool xx_brotli_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)

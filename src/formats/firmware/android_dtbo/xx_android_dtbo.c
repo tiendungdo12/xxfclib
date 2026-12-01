@@ -3,6 +3,7 @@
  * Layout reference: https://source.android.com/docs/core/architecture/dto/partitions
  * Version 0, stored DTB/DTBO entries; no overlay application or newer compressed entries.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/firmware/android_dtbo/xx_android_dtbo.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -38,18 +39,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_android_dtbo_init(xx_android_dtbo *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ANDROID_DTBO, "android_dtbo");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ANDROID_DTBO, "android_dtbo")
 xx_android_dtbo *xx_android_dtbo_create(xx_io_device *d, int64_t b)
-{
-    xx_android_dtbo *r = (xx_android_dtbo *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_android_dtbo_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_android_dtbo, r, xx_android_dtbo_init, d, b)
 void xx_android_dtbo_destroy(xx_android_dtbo *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

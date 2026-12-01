@@ -3,6 +3,7 @@
 /* SPDX-License-Identifier: MIT. Independently implemented primary framing.
  * Inert encoded components only: no playback, emulation or filesystem recovery.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/apple_a2r/xx_apple_a2r.h"
 #include "../../common/xx_retro_resource_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -231,18 +232,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return ok;
 }
 void xx_apple_a2r_init(xx_apple_a2r *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_APPLE_A2R, "apple_a2r");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_APPLE_A2R, "apple_a2r")
 xx_apple_a2r *xx_apple_a2r_create(xx_io_device *d, int64_t b)
-{
-    xx_apple_a2r *r = (xx_apple_a2r *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_apple_a2r_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_apple_a2r, r, xx_apple_a2r_init, d, b)
 void xx_apple_a2r_destroy(xx_apple_a2r *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

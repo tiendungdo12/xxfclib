@@ -1,7 +1,9 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/filesystem/rdb/xx_rdb.h"
 #include "../../common/xx_format_options.h"
@@ -648,11 +650,7 @@ void xx_rdb_init(xx_rdb *rdb, xx_io_device *dev, int64_t base_address)
 }
 
 xx_rdb *xx_rdb_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_rdb *rdb = (xx_rdb *)xx_mem_alloc(sizeof(*rdb));
-    if (rdb) xx_rdb_init(rdb, dev, base_address);
-    return rdb;
-}
+XX_ARCHIVE_CREATE_BODY(xx_rdb, rdb, xx_rdb_init, dev, base_address)
 
 void xx_rdb_destroy(xx_rdb *rdb)
 {
@@ -736,14 +734,12 @@ bool xx_rdb_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_rdb_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_rdb_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return ((xx_rdb *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_rdb *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_rdb_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

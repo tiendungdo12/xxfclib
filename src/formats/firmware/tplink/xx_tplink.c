@@ -2,6 +2,10 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_unpack_helpers.h"
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/firmware/tplink/xx_tplink.h"
 #include "../../common/xx_format_options.h"
@@ -47,6 +51,7 @@
  * The digest is computed only by handle_base_info, never by the detection
  * probe (check_is_valid), so it costs nothing at detection time.
  */
+#include "../../xx_format_arithmetic.h"
 #define XX_TPLINK_SALT_COUNT 2
 static const uint8_t xx_tplink_md5_salts[XX_TPLINK_SALT_COUNT][XX_TPLINK_MD5_SIZE] = {
     {0xDCU, 0xD7U, 0x3AU, 0xA5U, 0xC3U, 0x95U, 0x98U, 0xFBU, 0xDDU, 0xF9U, 0xE7U, 0xF4U, 0x0EU, 0xAEU, 0x47U, 0x38U},
@@ -110,26 +115,12 @@ static void xx_tplink_vtable_destroy(Abstractformat *self);
  * base address inside a larger carrier is not, and long is 32-bit on Win64. */
 static bool xx_tplink_read_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    uint8_t *out = (uint8_t *)data;
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t got = xx_io_read(device, out + done, size - done);
-        if (got <= 0 || (size_t)got > size - done) return false;
-        done += (size_t)got;
-    }
-    return true;
+    return (data != NULL || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 static bool xx_tplink_add(int64_t left, uint64_t right, int64_t *result)
 {
-    if (!result || left < 0 || right > (uint64_t)(INT64_MAX - left)) {
-        return false;
-    }
-    *result = left + (int64_t)right;
-    return true;
+    return xx_format_add_nonnegative(left, right, result);
 }
 
 /* True when [offset, offset + size) lies inside [0, total_size). */
@@ -525,11 +516,7 @@ void xx_tplink_init(xx_tplink *tplink, xx_io_device *dev, int64_t base_address)
 }
 
 xx_tplink *xx_tplink_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_tplink *tplink = (xx_tplink *)xx_mem_alloc(sizeof(*tplink));
-    if (tplink) xx_tplink_init(tplink, dev, base_address);
-    return tplink;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tplink, tplink, xx_tplink_init, dev, base_address)
 
 void xx_tplink_destroy(xx_tplink *tplink)
 {
@@ -627,18 +614,12 @@ bool xx_tplink_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_tplink_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_tplink_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return 0U;
-    }
-    return ((xx_tplink *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_tplink *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_tplink_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)
@@ -701,44 +682,7 @@ bool xx_tplink_archive_record_move_to_next(Abstractformat *self, xx_archive_reco
 
 bool xx_tplink_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    const xx_archive_record *record;
-    const xx_var *option;
-    const char *name;
-    const char *base = NULL;
-    char *owned_base = NULL;
-    char *destination = NULL;
-    bool result = false;
-    if (!self || !self->device || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) {
-        return false;
-    }
-    record = &state->current_record;
-    name = xx_archive_record_get_original_name(record);
-    if (!name || !name[0]) return false;
-    option = xx_format_find_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
-    if (!option) {
-        /* No destination: report whether the region's span is addressable. */
-        int64_t total = xx_io_total_size(self->device);
-        return record->data_offset >= 0 && record->compressed_size >= 0 && record->data_offset <= total && record->compressed_size <= total - record->data_offset;
-    }
-    if (option->type == XX_VAR_TYPE_STRING || option->type == XX_VAR_TYPE_STRING_VIEW) {
-        base = xx_var_get_str(option);
-    } else if (option->type == XX_VAR_TYPE_WSTRING || option->type == XX_VAR_TYPE_WSTRING_VIEW) {
-        owned_base = xx_str_unicode_to_utf8(xx_var_get_wstr(option));
-        base = owned_base;
-    }
-    if (!base) goto cleanup;
-    if (base[0] && base[xx_str_len(base) - 1U] != '/' && base[xx_str_len(base) - 1U] != '\\') {
-        destination = xx_str_concat3(base, "/", name);
-    } else {
-        destination = xx_str_concat(base, name);
-    }
-    if (!destination) goto cleanup;
-    if (!xx_store_create_dirs_a(destination, false)) goto cleanup;
-    result = xx_store_unpack_device_to_file(self->device, record->data_offset, record->compressed_size, destination, pd);
-cleanup:
-    if (owned_base) xx_str_free(owned_base);
-    if (destination) xx_str_free(destination);
-    return result;
+    return xx_archive_unpack_stored_legacy(self, state, pd);
 }
 
 void xx_tplink_free_archive_records_reading(Abstractformat *self, xx_archive_record_state *state)

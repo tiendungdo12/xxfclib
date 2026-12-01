@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Original implementation from published BSD on-disk structures and macros.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/ufs1/xx_ufs1.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/memory/xx_memory.h"
@@ -779,11 +780,7 @@ void xx_ufs1_init(xx_ufs1 *v, xx_io_device *d, int64_t base)
     v->format.destroy = u1_destroy_format;
 }
 xx_ufs1 *xx_ufs1_create(xx_io_device *d, int64_t base)
-{
-    xx_ufs1 *v = (xx_ufs1 *)xx_mem_alloc(sizeof(*v));
-    if (v) xx_ufs1_init(v, d, base);
-    return v;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ufs1, v, xx_ufs1_init, d, base)
 void xx_ufs1_destroy(xx_ufs1 *v)
 {
     if (!v) {

@@ -6,6 +6,7 @@
  * rectangles/counts, stored or PSP RLE plane framing. Original encoded headers/channels exported; creator/color-table/alpha/user-mask blocks, other versions/compression
  * and rendering declined. Primary original unavailable; independently specified wire controls only. Bounded32MiB input storage and4096 exported components.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/paintshop_psp/xx_paintshop_psp.h"
 #include "../../common/xx_component_binary.h"
 
@@ -122,18 +123,9 @@ static bool graphics_text_parse(Abstractformat *f, pm_stream *s, const uint8_t *
 }
 
 void xx_paintshop_psp_init(xx_paintshop_psp *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_PAINTSHOP_PSP, "psp");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_PAINTSHOP_PSP, "psp")
 xx_paintshop_psp *xx_paintshop_psp_create(xx_io_device *d, int64_t at)
-{
-    xx_paintshop_psp *r = (xx_paintshop_psp *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_paintshop_psp_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_paintshop_psp, r, xx_paintshop_psp_init, d, at)
 void xx_paintshop_psp_destroy(xx_paintshop_psp *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

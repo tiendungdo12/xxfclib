@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/theochem/iodata/blob/master/iodata/formats/fchk.py */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/gaussian_fchk/xx_gaussian_fchk.h"
 #include "../../common/xx_molecular_text.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -76,18 +77,9 @@ done:
 }
 
 void xx_gaussian_fchk_init(xx_gaussian_fchk *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_GAUSSIAN_FCHK, "gaussian_fchk");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_GAUSSIAN_FCHK, "gaussian_fchk")
 xx_gaussian_fchk *xx_gaussian_fchk_create(xx_io_device *d, int64_t b)
-{
-    xx_gaussian_fchk *r = (xx_gaussian_fchk *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_gaussian_fchk_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_gaussian_fchk, r, xx_gaussian_fchk_init, d, b)
 void xx_gaussian_fchk_destroy(xx_gaussian_fchk *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

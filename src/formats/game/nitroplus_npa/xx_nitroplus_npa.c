@@ -6,6 +6,7 @@
  * Caller supplies the final substitution table; no game-key database is included.
  * No upstream implementation is incorporated.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/game/nitroplus_npa/xx_nitroplus_npa.h"
 #include "xxfclib/algo/store/xx_store.h"
@@ -398,11 +399,7 @@ void xx_nitroplus_npa_init(xx_nitroplus_npa *archive, xx_io_device *device, int6
     archive->format.free_archive_records_reading = xx_nitroplus_npa_free_archive_records_reading;
 }
 xx_nitroplus_npa *xx_nitroplus_npa_create(xx_io_device *device, int64_t base)
-{
-    xx_nitroplus_npa *archive = (xx_nitroplus_npa *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_nitroplus_npa_init(archive, device, base);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nitroplus_npa, archive, xx_nitroplus_npa_init, device, base)
 void xx_nitroplus_npa_destroy(xx_nitroplus_npa *archive)
 {
     if (archive) {

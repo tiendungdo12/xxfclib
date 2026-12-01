@@ -4,6 +4,7 @@
  * EA SCHl block framing: https://github.com/vgmstream/vgmstream/blob/master/src/layout/blocked_ea_schl.c
  * Exports original stream blocks, leaving their coded samples unchanged.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/ea_exa/xx_ea_exa.h"
 #include "../../common/xx_binary_cursor.h"
 #ifndef EA_EXA
@@ -66,18 +67,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return true;
 }
 void xx_ea_exa_init(xx_ea_exa *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_EA_EXA, "exa");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_EA_EXA, "exa")
 xx_ea_exa *xx_ea_exa_create(xx_io_device *d, int64_t b)
-{
-    xx_ea_exa *r = (xx_ea_exa *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_ea_exa_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ea_exa, r, xx_ea_exa_init, d, b)
 void xx_ea_exa_destroy(xx_ea_exa *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

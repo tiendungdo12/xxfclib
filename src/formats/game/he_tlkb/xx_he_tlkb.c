@@ -4,6 +4,7 @@
  * Root and child sizes are big endian and include their eight-byte headers.
  * Members expose decoded child payloads; no synthesized sound header is added.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/he_tlkb/xx_he_tlkb.h"
 #include "../../xx_payload_members.h"
 
@@ -78,11 +79,7 @@ void xx_he_tlkb_init(xx_he_tlkb *r, xx_io_device *d, int64_t base)
 }
 
 xx_he_tlkb *xx_he_tlkb_create(xx_io_device *d, int64_t base)
-{
-    xx_he_tlkb *r = (xx_he_tlkb *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_he_tlkb_init(r, d, base);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_he_tlkb, r, xx_he_tlkb_init, d, base)
 
 void xx_he_tlkb_destroy(xx_he_tlkb *r)
 {

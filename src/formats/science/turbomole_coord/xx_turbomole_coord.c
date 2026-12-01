@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://docs.ase-lib.org/_modules/ase/io/turbomole.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/turbomole_coord/xx_turbomole_coord.h"
 #include "../../common/xx_scientific_structure.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -37,18 +38,9 @@ done:
 }
 
 void xx_turbomole_coord_init(xx_turbomole_coord *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TURBOMOLE_COORD, "turbomole_coord");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TURBOMOLE_COORD, "turbomole_coord")
 xx_turbomole_coord *xx_turbomole_coord_create(xx_io_device *d, int64_t b)
-{
-    xx_turbomole_coord *r = (xx_turbomole_coord *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_turbomole_coord_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_turbomole_coord, r, xx_turbomole_coord_init, d, b)
 void xx_turbomole_coord_destroy(xx_turbomole_coord *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

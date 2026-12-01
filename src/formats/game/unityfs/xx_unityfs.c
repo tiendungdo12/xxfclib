@@ -3,6 +3,7 @@
  * Layout reference: https://raw.githubusercontent.com/Perfare/AssetStudio/master/AssetStudio/BundleFile.cs
  * Independent bounded parser; borrowed source device; numbered safe outputs.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/unityfs/xx_unityfs.h"
 #include "../bethesda_bsa/xx_game_table.h"
 #include "xxfclib/data/xx_data.h"
@@ -82,18 +83,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return position == info + packed;
 }
 void xx_unityfs_init(xx_unityfs *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_UNITYFS, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_UNITYFS, "bin")
 xx_unityfs *xx_unityfs_create(xx_io_device *d, int64_t b)
-{
-    xx_unityfs *r = (xx_unityfs *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_unityfs_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_unityfs, r, xx_unityfs_init, d, b)
 void xx_unityfs_destroy(xx_unityfs *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

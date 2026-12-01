@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://biopython.org/docs/latest/api/Bio.AlignIO.StockholmIO.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/alignment_stockholm/xx_alignment_stockholm.h"
 #include "../../common/xx_sequence_alignment.h"
 typedef struct stock_anno {
@@ -124,18 +125,9 @@ done:
 }
 
 void xx_alignment_stockholm_init(xx_alignment_stockholm *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ALIGNMENT_STOCKHOLM, "alignment_stockholm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ALIGNMENT_STOCKHOLM, "alignment_stockholm")
 xx_alignment_stockholm *xx_alignment_stockholm_create(xx_io_device *d, int64_t b)
-{
-    xx_alignment_stockholm *r = (xx_alignment_stockholm *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_alignment_stockholm_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_alignment_stockholm, r, xx_alignment_stockholm_init, d, b)
 void xx_alignment_stockholm_destroy(xx_alignment_stockholm *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

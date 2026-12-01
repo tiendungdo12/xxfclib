@@ -3,6 +3,7 @@
  * Bounded primary grammar. Payloads are never executed.
  */
 /* Primary: https://www.rfc-editor.org/rfc/rfc8446.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/tls_records/xx_tls_records.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_protocol_framing.h"
@@ -113,18 +114,9 @@ done:
 }
 
 void xx_tls_records_init(xx_tls_records *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TLS_RECORDS, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TLS_RECORDS, "bin")
 xx_tls_records *xx_tls_records_create(xx_io_device *d, int64_t b)
-{
-    xx_tls_records *r = (xx_tls_records *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tls_records_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tls_records, r, xx_tls_records_init, d, b)
 void xx_tls_records_destroy(xx_tls_records *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

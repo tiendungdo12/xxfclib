@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://raw.githubusercontent.com/dranjan/python-plyfile/master/plyfile.py */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/polygon_ply/xx_polygon_ply.h"
 #include "../../common/xx_numeric_values.h"
 
@@ -127,18 +128,9 @@ done:
 }
 
 void xx_polygon_ply_init(xx_polygon_ply *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_POLYGON_PLY, "polygon_ply");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_POLYGON_PLY, "polygon_ply")
 xx_polygon_ply *xx_polygon_ply_create(xx_io_device *d, int64_t b)
-{
-    xx_polygon_ply *r = (xx_polygon_ply *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_polygon_ply_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_polygon_ply, r, xx_polygon_ply_init, d, b)
 void xx_polygon_ply_destroy(xx_polygon_ply *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

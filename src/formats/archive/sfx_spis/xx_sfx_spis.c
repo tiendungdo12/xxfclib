@@ -3,6 +3,7 @@
  * Layout reference: ../XArchive/sfx/xspissfx.cpp
  * Independent bounded parser; borrowed source device; safe numbered outputs.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/archive/sfx_spis/xx_sfx_spis.h"
 #include "xxfclib/formats/archive/spis/xx_spis.h"
 #include "../../common/xx_carrier_helpers.h"
@@ -840,11 +841,7 @@ void xx_sfx_spis_init(xx_sfx_spis *r, xx_io_device *d, int64_t b)
     f->free_archive_records_reading = spis_free_records;
 }
 xx_sfx_spis *xx_sfx_spis_create(xx_io_device *d, int64_t b)
-{
-    xx_sfx_spis *r = (xx_sfx_spis *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sfx_spis_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sfx_spis, r, xx_sfx_spis_init, d, b)
 void xx_sfx_spis_destroy(xx_sfx_spis *r)
 {
     if (r) {
@@ -853,12 +850,7 @@ void xx_sfx_spis_destroy(xx_sfx_spis *r)
     }
 }
 void xx_sfx_spis_free(xx_sfx_spis *r)
-{
-    if (r) {
-        xx_sfx_spis_destroy(r);
-        xx_mem_free(r);
-    }
-}
+XX_ARCHIVE_FREE_BODY(r, xx_sfx_spis_destroy)
 bool xx_sfx_spis_check_is_valid(Abstractformat *f, xx_pd_struct *pd)
 {
     return f && (spis_ensure_inner((xx_sfx_spis *)f, pd) || pm_valid(f, pd));

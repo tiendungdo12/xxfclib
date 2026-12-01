@@ -6,6 +6,9 @@
  * format 0002) and the size rules in unblob's partclone handler (MIT).  No
  * partclone code is used. */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/filesystem/partclone_image/xx_partclone_image.h"
 #include "../../common/xx_format_options.h"
@@ -40,6 +43,7 @@
  * 8 * block_size times the input; this ceiling additionally bounds how much
  * an unattended extraction writes.  XX_META_ID_OPT_MAX_MEMBER_SIZE
  * overrides it in either direction. */
+#include "../../xx_format_arithmetic.h"
 #define XX_PCL_DEFAULT_MAX_EXPANDED (UINT64_C(1) << 40)
 
 #define XX_PCL_MEMBER_NAME "partition.img"
@@ -74,17 +78,7 @@ static void xx_partclone_image_vtable_destroy(Abstractformat *self);
 
 static bool xx_pcl_read_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    uint8_t *out = (uint8_t *)data;
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t got = xx_io_read(device, out + done, size - done);
-        if (got <= 0 || (size_t)got > size - done) return false;
-        done += (size_t)got;
-    }
-    return true;
+    return (data != NULL || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 static bool xx_pcl_write_all(xx_io_device *device, const void *data, size_t size)
@@ -103,11 +97,7 @@ static bool xx_pcl_write_all(xx_io_device *device, const void *data, size_t size
 /* left + right into *result, all non-negative and inside int64_t. */
 static bool xx_pcl_add(int64_t left, uint64_t right, int64_t *result)
 {
-    if (!result || left < 0 || right > (uint64_t)(INT64_MAX - left)) {
-        return false;
-    }
-    *result = left + (int64_t)right;
-    return true;
+    return xx_format_add_nonnegative(left, right, result);
 }
 
 static bool xx_pcl_mul(uint64_t left, uint64_t right, uint64_t *result)
@@ -529,11 +519,7 @@ void xx_partclone_image_init(xx_partclone_image *image, xx_io_device *dev, int64
 }
 
 xx_partclone_image *xx_partclone_image_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_partclone_image *image = (xx_partclone_image *)xx_mem_alloc(sizeof(*image));
-    if (image) xx_partclone_image_init(image, dev, base_address);
-    return image;
-}
+XX_ARCHIVE_CREATE_BODY(xx_partclone_image, image, xx_partclone_image_init, dev, base_address)
 
 void xx_partclone_image_destroy(xx_partclone_image *image)
 {
@@ -608,18 +594,12 @@ bool xx_partclone_image_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_partclone_image_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_partclone_image_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return 0U;
-    }
-    return ((xx_partclone_image *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_partclone_image *)self)->number_of_records, false)
 }
 
 bool xx_partclone_image_unpack_to_device(xx_partclone_image *image, xx_io_device *destination, xx_pd_struct *pd)

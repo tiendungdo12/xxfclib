@@ -4,6 +4,7 @@
  * PSF1/PSF2 console bitmap fonts with exact glyph geometry, complete bitmap array and optional fully terminated scalar Unicode mapping/sequence grammar. Encoded bitmap
  * and mappings are exported; font rendering and Sony PSF audio semantics are unrelated. Limit64MiB,4096 components. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/font/font_psf/xx_font_psf.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -85,18 +86,9 @@ static bool texture_font_parse(Abstractformat *f, pm_stream *s, const uint8_t *b
 }
 
 void xx_font_psf_init(xx_font_psf *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_FONT_PSF, "psf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_FONT_PSF, "psf")
 xx_font_psf *xx_font_psf_create(xx_io_device *d, int64_t at)
-{
-    xx_font_psf *r = (xx_font_psf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_font_psf_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_font_psf, r, xx_font_psf_init, d, at)
 void xx_font_psf_destroy(xx_font_psf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

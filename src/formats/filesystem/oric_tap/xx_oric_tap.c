@@ -4,6 +4,7 @@
  * Reference: https://github.com/mamedev/mame/blob/master/src/lib/formats/oric_tap.cpp
  * No payload execution, machine restoration or synthesized audio.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/oric_tap/xx_oric_tap.h"
 #include "../../common/xx_retro_tape_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -53,18 +54,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return ok;
 }
 void xx_oric_tap_init(xx_oric_tap *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ORIC_TAP, "oric_tap");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ORIC_TAP, "oric_tap")
 xx_oric_tap *xx_oric_tap_create(xx_io_device *d, int64_t b)
-{
-    xx_oric_tap *r = (xx_oric_tap *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_oric_tap_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_oric_tap, r, xx_oric_tap_init, d, b)
 void xx_oric_tap_destroy(xx_oric_tap *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

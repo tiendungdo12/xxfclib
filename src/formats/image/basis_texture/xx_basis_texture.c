@@ -5,6 +5,7 @@
  * codebook/table/descriptor/slice spans and header/data CRC16 (plus UASTC slice CRC16). ETC1S decoded-slice CRCs remain encoded. Compression remains encoded; external
  * codebooks, extended data, HDR/XUASTC, other texture types and transcoding are unsupported. Limit64MiB,4096 components. No payload or external resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/basis_texture/xx_basis_texture.h"
 #include "../../common/xx_texture_font_components.h"
 static bool texture_font_quick(Abstractformat *f, uint64_t n)
@@ -102,18 +103,9 @@ done:
 }
 
 void xx_basis_texture_init(xx_basis_texture *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_BASIS_TEXTURE, "basis");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_BASIS_TEXTURE, "basis")
 xx_basis_texture *xx_basis_texture_create(xx_io_device *d, int64_t at)
-{
-    xx_basis_texture *r = (xx_basis_texture *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_basis_texture_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_basis_texture, r, xx_basis_texture_init, d, at)
 void xx_basis_texture_destroy(xx_basis_texture *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

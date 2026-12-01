@@ -3,6 +3,7 @@
  * Independently implemented from: https://files.mpoli.fi/unpacked/software/programm/general/gcgpe10.zip/pcx.txt
  * Stored encoded component extraction; no image rendering or execution.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/pcx/xx_pcx.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/global/xx_global.h"
@@ -105,18 +106,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_pcx_init(xx_pcx *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_PCX, "pcx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_PCX, "pcx")
 xx_pcx *xx_pcx_create(xx_io_device *d, int64_t b)
-{
-    xx_pcx *r = (xx_pcx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_pcx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pcx, r, xx_pcx_init, d, b)
 void xx_pcx_destroy(xx_pcx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

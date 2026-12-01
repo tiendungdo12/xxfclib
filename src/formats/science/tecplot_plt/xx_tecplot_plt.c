@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://tecplot.azureedge.net/products/360/2024r1m1/360-data-format.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/tecplot_plt/xx_tecplot_plt.h"
 #include "../../common/xx_binary_records.h"
 
@@ -74,18 +75,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_tecplot_plt_init(xx_tecplot_plt *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TECPLOT_PLT, "tecplot_plt");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TECPLOT_PLT, "tecplot_plt")
 xx_tecplot_plt *xx_tecplot_plt_create(xx_io_device *d, int64_t b)
-{
-    xx_tecplot_plt *r = (xx_tecplot_plt *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tecplot_plt_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tecplot_plt, r, xx_tecplot_plt_init, d, b)
 void xx_tecplot_plt_destroy(xx_tecplot_plt *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

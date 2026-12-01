@@ -5,6 +5,7 @@
  * NASA VICAR image subset: complete counted ASCII labels and BSQ/BIL/BIP sample layout with checked dimensions/record padding and original integer/finite floating
  * planes/records. End-of-line labels, binary prefixes/header records and unknown label syntax declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/nasa_vicar/xx_nasa_vicar.h"
 #include "../../common/xx_component_lexer.h"
 
@@ -160,18 +161,9 @@ static bool image_document_parse(Abstractformat *f, pm_stream *s, const uint8_t 
 }
 
 void xx_nasa_vicar_init(xx_nasa_vicar *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_NASA_VICAR, "vic");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_NASA_VICAR, "vic")
 xx_nasa_vicar *xx_nasa_vicar_create(xx_io_device *d, int64_t at)
-{
-    xx_nasa_vicar *r = (xx_nasa_vicar *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nasa_vicar_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nasa_vicar, r, xx_nasa_vicar_init, d, at)
 void xx_nasa_vicar_destroy(xx_nasa_vicar *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

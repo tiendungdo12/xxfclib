@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://www.rfc-editor.org/rfc/rfc4253.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/ssh_transport/xx_ssh_transport.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_security_framing.h"
@@ -47,18 +48,9 @@ done:
 }
 
 void xx_ssh_transport_init(xx_ssh_transport *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SSH_TRANSPORT, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SSH_TRANSPORT, "bin")
 xx_ssh_transport *xx_ssh_transport_create(xx_io_device *d, int64_t b)
-{
-    xx_ssh_transport *r = (xx_ssh_transport *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_ssh_transport_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ssh_transport, r, xx_ssh_transport_init, d, b)
 void xx_ssh_transport_destroy(xx_ssh_transport *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

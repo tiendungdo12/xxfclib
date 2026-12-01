@@ -1,7 +1,9 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/formats/archive/unixcompress/xx_unixcompress.h"
@@ -37,6 +39,7 @@
  * reader tries the compress 4.0 form first (a 7-Zip-form stream read that way
  * fails within a few codes because the 10-bit values exceed the table) and
  * falls back to 9-bit codes.  For every other maxbits the two are identical. */
+#include "../../xx_format_small_templates.h"
 typedef enum xx_unixcompress_variant_e {
     XX_UNIXCOMPRESS_VARIANT_AUTO = 0,
     XX_UNIXCOMPRESS_VARIANT_WIDEN9,
@@ -401,35 +404,11 @@ static bool xx_unixcompress_populate_record(Abstractformat *self, xx_archive_rec
 }
 
 void xx_unixcompress_init(xx_unixcompress *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_FILE_TYPE_UNIX_COMPRESS;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-compress");
-    xx_format_set_extension(&archive->format, "Z");
-    archive->format.check_is_valid = xx_unixcompress_check_is_valid;
-    archive->format.handle_base_info = xx_unixcompress_handle_base_info;
-    archive->format.get_format_size = xx_unixcompress_get_format_size;
-    archive->format.get_number_of_archive_records = xx_unixcompress_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_unixcompress_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_unixcompress_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_unixcompress_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_unixcompress_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_unixcompress_free_archive_records_reading;
-    archive->format.destroy = xx_unixcompress_vtable_destroy;
-    archive->stream_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_FILE_TYPE_UNIX_COMPRESS,
+    "application/x-compress", "Z", xx_unixcompress, archive->format.destroy = xx_unixcompress_vtable_destroy; archive->stream_end = -1;)
 
 xx_unixcompress *xx_unixcompress_create(xx_io_device *device, int64_t base_address)
-{
-    xx_unixcompress *archive = (xx_unixcompress *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_unixcompress_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_unixcompress, archive, xx_unixcompress_init, device, base_address)
 
 void xx_unixcompress_destroy(xx_unixcompress *archive)
 {
@@ -447,11 +426,7 @@ static void xx_unixcompress_vtable_destroy(Abstractformat *self)
 }
 
 void xx_unixcompress_free(xx_unixcompress *archive)
-{
-    if (!archive) return;
-    xx_unixcompress_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_unixcompress_destroy)
 
 bool xx_unixcompress_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
@@ -501,8 +476,7 @@ bool xx_unixcompress_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_unixcompress_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_unixcompress_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
@@ -546,11 +520,7 @@ const xx_archive_record *xx_unixcompress_get_current_archive_record(Abstractform
 
 bool xx_unixcompress_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) return false;
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 
 bool xx_unixcompress_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)

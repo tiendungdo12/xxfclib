@@ -7,6 +7,7 @@
  * multisample maps, bounded envelopes, sample loops/rates and complete sequential extents. Exports descriptor/patterns/instrument/sample headers and original PCM.
  * Alternate IW10, compression and unknown extensions rejected; no playback.256MiB cap/4096 output components.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/tracker_imf/xx_tracker_imf.h"
 #include "../../common/xx_tracker_components.h"
 
@@ -97,18 +98,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_tracker_imf_init(xx_tracker_imf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TRACKER_IMF, "imf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TRACKER_IMF, "imf")
 xx_tracker_imf *xx_tracker_imf_create(xx_io_device *d, int64_t b)
-{
-    xx_tracker_imf *r = (xx_tracker_imf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tracker_imf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tracker_imf, r, xx_tracker_imf_init, d, b)
 void xx_tracker_imf_destroy(xx_tracker_imf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

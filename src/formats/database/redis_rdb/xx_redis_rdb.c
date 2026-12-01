@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/redis/redis/blob/7.2/src/rdb.c */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/database/redis_rdb/xx_redis_rdb.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "../../common/xx_serialized_value_helpers.h"
@@ -174,18 +175,9 @@ done:
 }
 
 void xx_redis_rdb_init(xx_redis_rdb *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_REDIS_RDB, "rdb");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_REDIS_RDB, "rdb")
 xx_redis_rdb *xx_redis_rdb_create(xx_io_device *d, int64_t b)
-{
-    xx_redis_rdb *r = (xx_redis_rdb *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_redis_rdb_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_redis_rdb, r, xx_redis_rdb_init, d, b)
 void xx_redis_rdb_destroy(xx_redis_rdb *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

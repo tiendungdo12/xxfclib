@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Independently implemented from https://github.com/openbabel/openbabel/blob/master/src/formats/mdlformat.cpp */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/mdl_molfile/xx_mdl_molfile.h"
 #include "../../common/xx_molecular_text.h"
 static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
@@ -69,18 +70,9 @@ done:
 }
 
 void xx_mdl_molfile_init(xx_mdl_molfile *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_MDL_MOLFILE, "mdl_molfile");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_MDL_MOLFILE, "mdl_molfile")
 xx_mdl_molfile *xx_mdl_molfile_create(xx_io_device *d, int64_t b)
-{
-    xx_mdl_molfile *r = (xx_mdl_molfile *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_mdl_molfile_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_mdl_molfile, r, xx_mdl_molfile_init, d, b)
 void xx_mdl_molfile_destroy(xx_mdl_molfile *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

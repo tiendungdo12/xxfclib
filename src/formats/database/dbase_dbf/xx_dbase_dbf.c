@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Wire specification: https://raw.githubusercontent.com/OSGeo/shapelib/master/dbfopen.c */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/database/dbase_dbf/xx_dbase_dbf.h"
 #include "../../common/xx_binary_cursor.h"
 
@@ -49,18 +50,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_dbase_dbf_init(xx_dbase_dbf *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_DBASE_DBF, "dbase_dbf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_DBASE_DBF, "dbase_dbf")
 xx_dbase_dbf *xx_dbase_dbf_create(xx_io_device *d, int64_t b)
-{
-    xx_dbase_dbf *r = (xx_dbase_dbf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_dbase_dbf_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_dbase_dbf, r, xx_dbase_dbf_init, d, b)
 void xx_dbase_dbf_destroy(xx_dbase_dbf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

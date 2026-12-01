@@ -5,6 +5,7 @@
  * AVS X image: positive bounded big-endian dimensions and exact8-bit ARGB raster; descriptor and original ARGB row components exported; image sequences declined.
  * Signatureless fallback after structured readers. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/avs_image/xx_avs_image.h"
 #include "../../common/xx_component_binary.h"
 
@@ -33,18 +34,9 @@ static bool image_document_parse(Abstractformat *f, pm_stream *s, const uint8_t 
 }
 
 void xx_avs_image_init(xx_avs_image *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_AVS_IMAGE, "avs");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_AVS_IMAGE, "avs")
 xx_avs_image *xx_avs_image_create(xx_io_device *d, int64_t at)
-{
-    xx_avs_image *r = (xx_avs_image *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_avs_image_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_avs_image, r, xx_avs_image_init, d, at)
 void xx_avs_image_destroy(xx_avs_image *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

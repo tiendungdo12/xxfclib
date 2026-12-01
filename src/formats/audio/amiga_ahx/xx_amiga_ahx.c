@@ -4,6 +4,7 @@
  * Reference: https://github.com/pete-gordon/planet-hively/blob/master/hvl_replay.c
  * No payload execution, machine restoration or synthesized audio.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/amiga_ahx/xx_amiga_ahx.h"
 #include "../../common/xx_retro_tape_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -83,18 +84,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return ok;
 }
 void xx_amiga_ahx_init(xx_amiga_ahx *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_AMIGA_AHX, "amiga_ahx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_AMIGA_AHX, "amiga_ahx")
 xx_amiga_ahx *xx_amiga_ahx_create(xx_io_device *d, int64_t b)
-{
-    xx_amiga_ahx *r = (xx_amiga_ahx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_amiga_ahx_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_amiga_ahx, r, xx_amiga_ahx_init, d, b)
 void xx_amiga_ahx_destroy(xx_amiga_ahx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

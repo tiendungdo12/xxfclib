@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xx_ne_private.h"
 #include "xxfclib/formats/executable/ne/xx_ne.h"
@@ -367,11 +368,7 @@ void xx_ne_init(xx_ne *ne, xx_io_device *device, int64_t base_address)
 }
 
 xx_ne *xx_ne_create(xx_io_device *device, int64_t base_address)
-{
-    xx_ne *ne = (xx_ne *)xx_mem_alloc(sizeof(*ne));
-    if (ne) xx_ne_init(ne, device, base_address);
-    return ne;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ne, ne, xx_ne_init, device, base_address)
 
 void xx_ne_destroy(xx_ne *ne)
 {

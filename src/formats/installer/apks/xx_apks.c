@@ -5,6 +5,7 @@
  * contains an authenticated nonempty toc.pb and a complete authenticated APK.
  * No archive member is published or executed by this probe.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/installer/apks/xx_apks.h"
 #include "xxfclib/formats/installer/apk/xx_apk.h"
 #include "xxfclib/memory/xx_memory.h"
@@ -179,11 +180,7 @@ void xx_apks_init(xx_apks *apks, xx_io_device *device, int64_t base_address)
 }
 
 xx_apks *xx_apks_create(xx_io_device *device, int64_t base_address)
-{
-    xx_apks *apks = (xx_apks *)xx_mem_alloc(sizeof(*apks));
-    if (apks) xx_apks_init(apks, device, base_address);
-    return apks;
-}
+XX_ARCHIVE_CREATE_BODY(xx_apks, apks, xx_apks_init, device, base_address)
 
 void xx_apks_destroy(xx_apks *apks)
 {

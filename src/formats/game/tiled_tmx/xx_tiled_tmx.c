@@ -7,6 +7,7 @@
  * arrays exported. External image paths retained as metadata only. Infinite/chunked maps, external TSX, compressed data, property/object/group/custom tile sections and
  * other orientations declined. Bounded32MiB input storage and4096 exported components.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/tiled_tmx/xx_tiled_tmx.h"
 #include "../../common/xx_component_text.h"
 
@@ -294,18 +295,9 @@ finish:
 }
 
 void xx_tiled_tmx_init(xx_tiled_tmx *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_TILED_TMX, "tmx");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_TILED_TMX, "tmx")
 xx_tiled_tmx *xx_tiled_tmx_create(xx_io_device *d, int64_t at)
-{
-    xx_tiled_tmx *r = (xx_tiled_tmx *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tiled_tmx_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tiled_tmx, r, xx_tiled_tmx_init, d, at)
 void xx_tiled_tmx_destroy(xx_tiled_tmx *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

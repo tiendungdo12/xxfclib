@@ -4,6 +4,7 @@
  * QB1.1 complete positive-sized voxel matrices with UTF8 names, signed positions, RGBA/BGRA and right/left-handed Z flags, exact stored voxel arrays or fully framed
  * slice RLE. Original matrix descriptors and encoded voxel arrays exported; no rendering. Limits64MiB input,4096 components; encoded assets are never executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/qubicle_qb/xx_qubicle_qb.h"
 #include "../../common/xx_component_binary.h"
 
@@ -87,18 +88,9 @@ static bool model_image_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_qubicle_qb_init(xx_qubicle_qb *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_QUBICLE_QB, "qb");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_QUBICLE_QB, "qb")
 xx_qubicle_qb *xx_qubicle_qb_create(xx_io_device *d, int64_t at)
-{
-    xx_qubicle_qb *r = (xx_qubicle_qb *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_qubicle_qb_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_qubicle_qb, r, xx_qubicle_qb_init, d, at)
 void xx_qubicle_qb_destroy(xx_qubicle_qb *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

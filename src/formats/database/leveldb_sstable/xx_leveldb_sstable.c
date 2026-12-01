@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://github.com/google/leveldb/blob/main/doc/table_format.md */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/database/leveldb_sstable/xx_leveldb_sstable.h"
 #include "../../common/xx_container_codec_helpers.h"
 
@@ -96,18 +97,9 @@ done:
     return ok;
 }
 void xx_leveldb_sstable_init(xx_leveldb_sstable *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_LEVELDB_SSTABLE, "sst");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_LEVELDB_SSTABLE, "sst")
 xx_leveldb_sstable *xx_leveldb_sstable_create(xx_io_device *d, int64_t b)
-{
-    xx_leveldb_sstable *r = (xx_leveldb_sstable *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_leveldb_sstable_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_leveldb_sstable, r, xx_leveldb_sstable_init, d, b)
 void xx_leveldb_sstable_destroy(xx_leveldb_sstable *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

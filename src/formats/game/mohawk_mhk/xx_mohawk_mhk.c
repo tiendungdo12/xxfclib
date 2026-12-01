@@ -3,6 +3,7 @@
  * Layout reference: https://raw.githubusercontent.com/scummvm/scummvm/master/engines/mohawk/resource.cpp
  * Independent bounded parser; borrowed source device; numbered safe outputs.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/mohawk_mhk/xx_mohawk_mhk.h"
 #include "../bethesda_bsa/xx_game_table.h"
 #include "xxfclib/data/xx_data.h"
@@ -92,18 +93,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return s->count != 0;
 }
 void xx_mohawk_mhk_init(xx_mohawk_mhk *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_MOHAWK_MHK, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_MOHAWK_MHK, "bin")
 xx_mohawk_mhk *xx_mohawk_mhk_create(xx_io_device *d, int64_t b)
-{
-    xx_mohawk_mhk *r = (xx_mohawk_mhk *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_mohawk_mhk_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_mohawk_mhk, r, xx_mohawk_mhk_init, d, b)
 void xx_mohawk_mhk_destroy(xx_mohawk_mhk *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -4,6 +4,7 @@
  * TeX GF131 complete paint/skip/new-row glyph programs, glyph and postamble bounds, character backpointers, specials, postamble/locators and aligned postpost padding.
  * Original encoded font glyphs/metadata exported; no specials execution or raster rendering. Limits64MiB input,4096 components; encoded assets are never executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/font/tex_gf/xx_tex_gf.h"
 #include "../../common/xx_component_binary.h"
 
@@ -198,18 +199,9 @@ static bool model_image_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_tex_gf_init(xx_tex_gf *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_TEX_GF, "gf");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_TEX_GF, "gf")
 xx_tex_gf *xx_tex_gf_create(xx_io_device *d, int64_t at)
-{
-    xx_tex_gf *r = (xx_tex_gf *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tex_gf_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tex_gf, r, xx_tex_gf_init, d, at)
 void xx_tex_gf_destroy(xx_tex_gf *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

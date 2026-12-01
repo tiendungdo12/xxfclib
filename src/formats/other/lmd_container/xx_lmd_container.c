@@ -3,6 +3,7 @@
  * Layout reference: https://www.lmd.de/products/vcl/lmdtools/
  * Independent bounded parser; borrowed source device; safe numbered outputs.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/lmd_container/xx_lmd_container.h"
 #include "../../common/xx_carrier_helpers.h"
 
@@ -222,18 +223,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return true;
 }
 void xx_lmd_container_init(xx_lmd_container *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_LMD_CONTAINER, "dat");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_LMD_CONTAINER, "dat")
 xx_lmd_container *xx_lmd_container_create(xx_io_device *d, int64_t b)
-{
-    xx_lmd_container *r = (xx_lmd_container *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_lmd_container_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_lmd_container, r, xx_lmd_container_init, d, b)
 void xx_lmd_container_destroy(xx_lmd_container *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

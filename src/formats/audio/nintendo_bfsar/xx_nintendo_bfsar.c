@@ -3,6 +3,7 @@
  * Layout reference: https://gota7.github.io/Citric-Composer/specs/common.html
  * NintendoWare endian-aware bounded section extraction only. Exports complete encoded STRG/INFO/FILE blocks; individual nested sounds/external files are not resolved.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/nintendo_bfsar/xx_nintendo_bfsar.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -63,18 +64,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_nintendo_bfsar_init(xx_nintendo_bfsar *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_NINTENDO_BFSAR, "bfsar");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_NINTENDO_BFSAR, "bfsar")
 xx_nintendo_bfsar *xx_nintendo_bfsar_create(xx_io_device *d, int64_t b)
-{
-    xx_nintendo_bfsar *r = (xx_nintendo_bfsar *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nintendo_bfsar_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nintendo_bfsar, r, xx_nintendo_bfsar_init, d, b)
 void xx_nintendo_bfsar_destroy(xx_nintendo_bfsar *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

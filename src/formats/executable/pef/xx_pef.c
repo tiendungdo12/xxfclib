@@ -5,6 +5,7 @@
  * Relocation bytecode is range checked but never interpreted or executed.
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/pef/xx_pef.h"
 #include "../../common/xx_memory_blob.h"
 #include "xx_pef_stream_internal.h"
@@ -262,11 +263,7 @@ void xx_pef_init(xx_pef *reader, xx_io_device *device, int64_t base_address)
 }
 
 xx_pef *xx_pef_create(xx_io_device *device, int64_t base_address)
-{
-    xx_pef *reader = (xx_pef *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_pef_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_pef, reader, xx_pef_init, device, base_address)
 
 void xx_pef_destroy(xx_pef *reader)
 {

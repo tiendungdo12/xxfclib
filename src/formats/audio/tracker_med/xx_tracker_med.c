@@ -8,6 +8,7 @@
  * only. Exports original song/tables/patterns/sample/metadata records. MMD2/MMD3, synthetic/multioctave/packed/stereo/external samples, linked songs and other expansion
  * pointers rejected; no playback.256MiB cap.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/tracker_med/xx_tracker_med.h"
 #include "../../common/xx_tracker_components.h"
 
@@ -114,18 +115,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_tracker_med_init(xx_tracker_med *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TRACKER_MED, "med");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TRACKER_MED, "med")
 xx_tracker_med *xx_tracker_med_create(xx_io_device *d, int64_t b)
-{
-    xx_tracker_med *r = (xx_tracker_med *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tracker_med_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tracker_med, r, xx_tracker_med_init, d, b)
 void xx_tracker_med_destroy(xx_tracker_med *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

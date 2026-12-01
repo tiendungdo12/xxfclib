@@ -2,6 +2,9 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_common.h"
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/archive/zstd/xx_zstd.h"
 #include "../../common/xx_format_options.h"
@@ -23,22 +26,14 @@
 #define XX_ZSTD_BLOCK_MAX (128U * 1024U)
 /* The native decoder is deliberately bounded and one-shot.  Keep format
  * recognition within the same allocation limit as TAR+Zstandard. */
+#include "../../xx_format_small_templates.h"
 #define XX_ZSTD_MAX_STREAM_SIZE ((uint64_t)1024U * 1024U * 1024U)
 
 static void xx_zstd_vtable_destroy(Abstractformat *self);
 
 static bool xx_zstd_read_exact_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t amount = xx_io_read(device, (uint8_t *)data + done, size - done);
-        if (amount <= 0 || (size_t)amount > size - done) return false;
-        done += (size_t)amount;
-    }
-    return true;
+    return (data || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 static bool xx_zstd_take(const uint8_t **cursor, const uint8_t *end, size_t count)
@@ -291,35 +286,11 @@ static bool xx_zstd_populate_record(Abstractformat *self, xx_archive_record *rec
 }
 
 void xx_zstd_init(xx_zstd *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_FILE_TYPE_ZSTD;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/zstd");
-    xx_format_set_extension(&archive->format, "zst");
-    archive->format.check_is_valid = xx_zstd_check_is_valid;
-    archive->format.handle_base_info = xx_zstd_handle_base_info;
-    archive->format.get_format_size = xx_zstd_get_format_size;
-    archive->format.get_number_of_archive_records = xx_zstd_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_zstd_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_zstd_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_zstd_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_zstd_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_zstd_free_archive_records_reading;
-    archive->format.destroy = xx_zstd_vtable_destroy;
-    archive->stream_end = -1;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_FILE_TYPE_ZSTD,
+    "application/zstd", "zst", xx_zstd, archive->format.destroy = xx_zstd_vtable_destroy; archive->stream_end = -1;)
 
 xx_zstd *xx_zstd_create(xx_io_device *device, int64_t base_address)
-{
-    xx_zstd *archive = (xx_zstd *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_zstd_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_zstd, archive, xx_zstd_init, device, base_address)
 
 void xx_zstd_destroy(xx_zstd *archive)
 {
@@ -337,11 +308,7 @@ static void xx_zstd_vtable_destroy(Abstractformat *self)
 }
 
 void xx_zstd_free(xx_zstd *archive)
-{
-    if (!archive) return;
-    xx_zstd_destroy(archive);
-    xx_mem_free(archive);
-}
+XX_ARCHIVE_FREE_BODY(archive, xx_zstd_destroy)
 
 bool xx_zstd_check_is_valid(Abstractformat *self, xx_pd_struct *pd)
 {
@@ -395,10 +362,7 @@ bool xx_zstd_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_zstd_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) {
-        return -1;
-    }
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_zstd_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
@@ -447,13 +411,7 @@ const xx_archive_record *xx_zstd_get_current_archive_record(Abstractformat *self
 
 bool xx_zstd_archive_record_move_to_next(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)
 {
-    if (!self || !state || state->format != self || !state->has_record || (pd && xx_pd_is_stopped(pd))) {
-        return false;
-    }
-    xx_archive_record_cleanup(&state->current_record);
-    xx_archive_record_init(&state->current_record);
-    state->has_record = false;
-    return false;
+    XX_FORMAT_RECORDS_EOF_BODY(self, state, pd)
 }
 
 bool xx_zstd_unpack_current_archive_record(Abstractformat *self, xx_archive_record_state *state, xx_pd_struct *pd)

@@ -6,6 +6,7 @@
  * local indexes and balanced scopes; geometry P precedes optional N/Cs/Os/st arrays. Original encoded commands exported; shaders retained only as typed metadata, never
  * loaded. Binary RIB, motion, archives/procedurals, custom parameters and rendering declined. Bounded32MiB input,4096 components and bounded work.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/image/renderman_rib/xx_renderman_rib.h"
 #include "../../common/xx_component_lexer.h"
 
@@ -216,18 +217,9 @@ static bool palette_cad_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_renderman_rib_init(xx_renderman_rib *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_RENDERMAN_RIB, "rib");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_RENDERMAN_RIB, "rib")
 xx_renderman_rib *xx_renderman_rib_create(xx_io_device *d, int64_t at)
-{
-    xx_renderman_rib *r = (xx_renderman_rib *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_renderman_rib_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_renderman_rib, r, xx_renderman_rib_init, d, at)
 void xx_renderman_rib_destroy(xx_renderman_rib *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

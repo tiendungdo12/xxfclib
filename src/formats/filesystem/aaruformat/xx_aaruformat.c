@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  * Original bounded reader of AaruFormat V2 block-media layout.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/filesystem/aaruformat/xx_aaruformat.h"
 #include "xxfclib/algo/crc/xx_crc.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -274,11 +275,7 @@ void xx_aaruformat_init(xx_aaruformat *v, xx_io_device *d, int64_t base)
     v->format.destroy = af_destroy_format;
 }
 xx_aaruformat *xx_aaruformat_create(xx_io_device *d, int64_t base)
-{
-    xx_aaruformat *v = (xx_aaruformat *)xx_mem_alloc(sizeof(*v));
-    if (v) xx_aaruformat_init(v, d, base);
-    return v;
-}
+XX_ARCHIVE_CREATE_BODY(xx_aaruformat, v, xx_aaruformat_init, d, base)
 void xx_aaruformat_destroy(xx_aaruformat *v)
 {
     if (!v) {

@@ -3,6 +3,7 @@
  * Bounded primary grammar. Payloads are never executed.
  */
 /* Primary: https://github.com/LMDB/lmdb/blob/mdb.master/libraries/liblmdb/mdb.c */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/database/lmdb_data/xx_lmdb_data.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_protocol_framing.h"
@@ -151,18 +152,9 @@ done:
 }
 
 void xx_lmdb_data_init(xx_lmdb_data *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_LMDB_DATA, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_LMDB_DATA, "bin")
 xx_lmdb_data *xx_lmdb_data_create(xx_io_device *d, int64_t b)
-{
-    xx_lmdb_data *r = (xx_lmdb_data *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_lmdb_data_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_lmdb_data, r, xx_lmdb_data_init, d, b)
 void xx_lmdb_data_destroy(xx_lmdb_data *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -3,6 +3,7 @@
 /* SPDX-License-Identifier: MIT. Independently implemented primary framing.
  * Inert encoded components only: no playback, emulation or filesystem recovery.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/sony_vab/xx_sony_vab.h"
 #include "../../common/xx_retro_resource_components.h"
 #include "xxfclib/data/xx_data.h"
@@ -65,18 +66,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
     return ok;
 }
 void xx_sony_vab_init(xx_sony_vab *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SONY_VAB, "sony_vab");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SONY_VAB, "sony_vab")
 xx_sony_vab *xx_sony_vab_create(xx_io_device *d, int64_t b)
-{
-    xx_sony_vab *r = (xx_sony_vab *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_sony_vab_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_sony_vab, r, xx_sony_vab_init, d, b)
 void xx_sony_vab_destroy(xx_sony_vab *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

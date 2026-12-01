@@ -33,6 +33,7 @@
  * (tags is-6_4_2 .. is-7_1_0; read for the layout only, no code taken).
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/codepages/xx_codepage.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/installer/inno_setup/xx_inno_setup.h"
@@ -3051,13 +3052,17 @@ static bool inno_candidates_equal(const inno_loc *a, uint32_t an, const inno_raw
 
 /* Disk-spanning setups keep their file data in external "setup-N.bin" slices,
  * not in the .exe: data_base is -1 and every location names a first/last slice.
- * Each slice begins with a 12-byte "idskb16/32\x1a" + total-size header, then
- * its data. Open the slices named after the carrier ("<base>.exe" ->
- * "<base>-<n>.bin"), span their data regions into one logical device, and
- * rebase every location onto it (chunk_offset becomes the absolute offset in
- * the spanned data, slices collapse to 0). The normal chunk decoder then reads
- * the data from ctx->data_device. Returns true once the spanning device is
- * ready; on any failure it leaves data_base at -1 (members list but cannot be
+ * Each slice starts with an 8-byte DiskSliceID + a TotalSize header, then its
+ * payload: "idska16/32\x1a" + a 4-byte size (12-byte header, Inno <= 6.5), or
+ * "idskb32\x1a" + an 8-byte size (16-byte header, Inno 6.6+, for slices above
+ * 4 GiB). Open the slices named after the carrier ("<base>.exe" ->
+ * "<base>-<n>.bin"; slice 0 is setup-1.bin), span each slice's [header..EOF]
+ * region into one logical device, and rebase every location onto it: a
+ * chunk_offset (its "zlb" position measured from the slice file start, since
+ * disk-spanning sets SetupLdrOffset1 to 0) becomes the absolute offset in the
+ * spanned payload, and slices collapse to 0. The normal chunk decoder then
+ * reads from ctx->data_device. Returns true once the spanning device is ready;
+ * on any failure it leaves data_base at -1 (members list but cannot be
  * extracted), which also covers a set whose .bin volumes are missing. */
 static bool inno_open_external_slices(Abstractformat *f, inno_ctx *ctx, xx_pd_struct *pd)
 {
@@ -3066,11 +3071,10 @@ static bool inno_open_external_slices(Abstractformat *f, inno_ctx *ctx, xx_pd_st
     uint32_t nslices = 0U, s;
     xx_io_volume *vols = NULL;
     int64_t *starts = NULL, cum = 0;
-    const bool wide = ctx->ver.win16;
+    int hdr_size = 0; /* 12 (idska) or 16 (idskb); fixed by the first slice */
     bool ok = false;
     if (!f || !ctx || ctx->data_base >= 0 || ctx->loc_count == 0U || inno_stopped(pd)) return false;
     source = xx_io_source_path(f->device);
-    if (xx_rt_getenv("INNO_MV_DEBUG")) fprintf(stderr, "[mv] enter loc_count=%u data_base=%lld source=%s\n", ctx->loc_count, (long long)ctx->data_base, source ? source : "(null)");
     if (!source) return false;
     while (source[source_len]) ++source_len;
     /* The carrier is "<base>.exe"; its slices are "<base>-<n>.bin". */
@@ -3087,8 +3091,9 @@ static bool inno_open_external_slices(Abstractformat *f, inno_ctx *ctx, xx_pd_st
     for (s = 0U; s < nslices; ++s) {
         char *path = (char *)xx_mem_alloc(base_len + 24U);
         xx_io_device *dev;
-        uint8_t hdr[12];
-        int64_t fsize;
+        uint8_t hdr[16];
+        int64_t fsize, declared;
+        int this_hdr;
         size_t o = base_len;
         uint32_t v = s + 1U;
         char tmp[12];
@@ -3111,11 +3116,23 @@ static bool inno_open_external_slices(Abstractformat *f, inno_ctx *ctx, xx_pd_st
         if (!dev) goto done;
         vols[s].device = dev;
         fsize = xx_io_total_size(dev);
-        if (fsize < 12 || !inno_read_at(dev, 0, hdr, 12U) || xx_rt_memcmp(hdr, wide ? "idskb16\x1a" : "idskb32\x1a", 8U) != 0 ||
-            (int64_t)xx_data_get_u32(hdr + 8, 4, 0, false) != fsize)
+        if (fsize < 16 || !inno_read_at(dev, 0, hdr, 16U)) goto done;
+        if (xx_rt_memcmp(hdr, "idskb32\x1a", 8U) == 0) {
+            this_hdr = 16; /* Inno 6.6+: 8-byte magic + Int64 TotalSize */
+            declared = (int64_t)xx_data_get_u64(hdr + 8, 8, 0, false);
+        } else if (xx_rt_memcmp(hdr, "idska32\x1a", 8U) == 0 || xx_rt_memcmp(hdr, "idska16\x1a", 8U) == 0) {
+            this_hdr = 12; /* Inno <= 6.5 / 16-bit: 8-byte magic + Cardinal TotalSize */
+            declared = (int64_t)xx_data_get_u32(hdr + 8, 4, 0, false);
+        } else {
             goto done;
-        vols[s].offset = 12;
-        vols[s].size = fsize - 12;
+        }
+        if (s == 0U)
+            hdr_size = this_hdr;
+        else if (this_hdr != hdr_size)
+            goto done; /* a slice set is uniform; a mixed header means corruption */
+        if (declared != fsize) goto done;
+        vols[s].offset = hdr_size;
+        vols[s].size = fsize - hdr_size;
         if (vols[s].size > INT64_MAX - cum) goto done;
         starts[s] = cum;
         cum += vols[s].size;
@@ -3125,21 +3142,20 @@ static bool inno_open_external_slices(Abstractformat *f, inno_ctx *ctx, xx_pd_st
     for (s = 0U; s < nslices; ++s) vols[s].device = NULL; /* ownership moved to the multivolume device */
     for (s = 0U; s < ctx->loc_count; ++s) {
         inno_loc *l = &ctx->locs[s];
-        if (xx_rt_getenv("INNO_MV_DEBUG"))
-            fprintf(stderr, "[mv] loc %u: first=%u last=%u chunk_off=%lld sub_off=%lld size=%lld csize=%lld comp=%u start[first]=%lld\n", s, l->first_slice, l->last_slice,
-                    (long long)l->chunk_offset, (long long)l->sub_offset, (long long)l->size, (long long)l->chunk_size, l->compression, (long long)starts[l->first_slice]);
-        if (l->first_slice >= nslices || l->last_slice >= nslices || l->chunk_offset > INT64_MAX - starts[l->first_slice]) {
+        /* chunk_offset is the "zlb" offset from the slice file start (past its
+         * header); the spanned device concatenates only the payload that follows
+         * each header, so drop the header to get the absolute payload offset. */
+        if (l->first_slice >= nslices || l->last_slice >= nslices || l->chunk_offset < hdr_size || l->chunk_offset - hdr_size > INT64_MAX - starts[l->first_slice]) {
             ctx->data_base = -1; /* malformed slice reference: fall back to list-only */
             goto done;
         }
-        l->chunk_offset += starts[l->first_slice];
+        l->chunk_offset += starts[l->first_slice] - hdr_size;
         l->first_slice = 0U;
         l->last_slice = 0U;
     }
     ctx->data_base = 0;
     ok = true;
 done:
-    if (xx_rt_getenv("INNO_MV_DEBUG")) fprintf(stderr, "[mv] done: ok=%d nslices=%u cum=%lld\n", (int)ok, nslices, (long long)cum);
     if (!ok && vols)
         for (s = 0U; s < nslices; ++s)
             if (vols[s].device) xx_io_close(vols[s].device);
@@ -3291,7 +3307,6 @@ static bool inno_parse(Abstractformat *f, inno_ctx *ctx, xx_pd_struct *pd)
     ctx->loc_count = best_loc_count;
     best_locs = NULL;
     ctx->data_base = ctx->table.data_offset > 0 ? f->base_address + ctx->table.data_offset : -1;
-    if (xx_rt_getenv("INNO_MV_DEBUG")) fprintf(stderr, "[mv] parse: data_offset=%lld data_base=%lld loc_count=%u\n", (long long)ctx->table.data_offset, (long long)ctx->data_base, best_loc_count);
     if (ctx->data_base < 0) (void)inno_open_external_slices(f, ctx, pd); /* disk-spanning: data lives in external setup-N.bin slices */
     inno_group_locs(ctx);
     ok = inno_build_members(ctx, chosen >= 0 && best_names.count ? &best_names : NULL) && inno_sort_members(ctx);
@@ -4075,33 +4090,11 @@ static bool inno_set_record(xx_archive_record *record, const inno_ctx *ctx, cons
 /* Public API                                                              */
 
 void xx_inno_setup_init(xx_inno_setup *archive, xx_io_device *device, int64_t base_address)
-{
-    if (!archive) return;
-    xx_mem_zero(archive, sizeof(*archive));
-    xx_format_init(&archive->format, device, base_address);
-    archive->format.endian = XX_ENDIAN_LITTLE;
-    archive->format.file_type = XX_INNO_SETUP_FILE_TYPE;
-    archive->format.format_type = XX_TYPE_ARCHIVE;
-    archive->format.is_archive = true;
-    xx_format_set_mime_type(&archive->format, "application/x-innosetup");
-    xx_format_set_extension(&archive->format, "exe");
-    archive->format.check_is_valid = xx_inno_setup_check_is_valid;
-    archive->format.handle_base_info = xx_inno_setup_handle_base_info;
-    archive->format.get_format_size = xx_inno_setup_get_format_size;
-    archive->format.get_number_of_archive_records = xx_inno_setup_get_number_of_archive_records;
-    archive->format.create_archive_records_reading = xx_inno_setup_create_archive_records_reading;
-    archive->format.get_current_archive_record = xx_inno_setup_get_current_archive_record;
-    archive->format.unpack_current_archive_record = xx_inno_setup_unpack_current_archive_record;
-    archive->format.archive_record_move_to_next = xx_inno_setup_archive_record_move_to_next;
-    archive->format.free_archive_records_reading = xx_inno_setup_free_archive_records_reading;
-}
+XX_ARCHIVE_INIT_BODY(archive, device, base_address, XX_ENDIAN_LITTLE, XX_INNO_SETUP_FILE_TYPE,
+    "application/x-innosetup", "exe", xx_inno_setup, )
 
 xx_inno_setup *xx_inno_setup_create(xx_io_device *device, int64_t base_address)
-{
-    xx_inno_setup *archive = (xx_inno_setup *)xx_mem_alloc(sizeof(*archive));
-    if (archive) xx_inno_setup_init(archive, device, base_address);
-    return archive;
-}
+XX_ARCHIVE_CREATE_BODY(xx_inno_setup, archive, xx_inno_setup_init, device, base_address)
 
 void xx_inno_setup_destroy(xx_inno_setup *archive)
 {

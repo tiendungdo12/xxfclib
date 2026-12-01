@@ -8,6 +8,7 @@
  * references. Exports original chunks; sample bytes remain delta-coded, no decoding/playback. PSM16/Sinaria, unknown opcodes/chunks and extension modes rejected.256MiB
  * cap.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/tracker_psm/xx_tracker_psm.h"
 #include "../../common/xx_tracker_components.h"
 
@@ -170,18 +171,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_tracker_psm_init(xx_tracker_psm *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_TRACKER_PSM, "psm");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_TRACKER_PSM, "psm")
 xx_tracker_psm *xx_tracker_psm_create(xx_io_device *d, int64_t b)
-{
-    xx_tracker_psm *r = (xx_tracker_psm *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_tracker_psm_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_tracker_psm, r, xx_tracker_psm_init, d, b)
 void xx_tracker_psm_destroy(xx_tracker_psm *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

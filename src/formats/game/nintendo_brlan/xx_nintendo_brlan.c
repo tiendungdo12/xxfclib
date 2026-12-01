@@ -4,6 +4,8 @@
  * Big-endian RLAN version8, one pai1 block with1-32 pane bindings, one RLPA Hermite group each and1-10 tracks. Checks disjoint metadata/key tables, finite ordered
  * keyframes and channel IDs. Exports encoded pai1 component; texture/material/visibility animation, other curve types and playback unsupported.
  */
+#include "../../xx_format_small_templates.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/game/nintendo_brlan/xx_nintendo_brlan.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -26,11 +28,7 @@ static bool stop(xx_pd_struct *pd)
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i)
-        if (overlap(at, n, (uint64_t)(s->items[i].offset - f->base_address), (uint64_t)s->items[i].size)) return false;
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    return pm_add_disjoint(f, s, name, at, n, total, 4096);
 }
 static bool finite32(const uint8_t *p, bool be)
 {
@@ -41,14 +39,7 @@ typedef struct rg {
 } rg;
 static bool reserve(rg *r, unsigned *count, unsigned maximum, uint64_t at, uint64_t n, uint64_t lower, uint64_t end)
 {
-    unsigned i;
-    if (*count >= maximum || at < lower || !span(at, n, end)) return false;
-    for (i = 0; i < *count; ++i)
-        if (overlap(at, n, r[i].at, r[i].n)) return false;
-    r[*count].at = at;
-    r[*count].n = n;
-    ++*count;
-    return true;
+    XX_FORMAT_RESERVE_OVERLAP_BODY(r, count, maximum, at, n, lower, end)
 }
 static bool nw_header(Abstractformat *f, const char *magic, uint16_t version, uint32_t *total, uint16_t *count, xx_pd_struct *pd)
 {
@@ -117,18 +108,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_nintendo_brlan_init(xx_nintendo_brlan *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_NINTENDO_BRLAN, "brlan");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_NINTENDO_BRLAN, "brlan")
 xx_nintendo_brlan *xx_nintendo_brlan_create(xx_io_device *d, int64_t b)
-{
-    xx_nintendo_brlan *r = (xx_nintendo_brlan *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_nintendo_brlan_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_nintendo_brlan, r, xx_nintendo_brlan_init, d, b)
 void xx_nintendo_brlan_destroy(xx_nintendo_brlan *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/executable/bflt/xx_bflt.h"
 
 #include "xxfclib/data/xx_data.h"
@@ -162,11 +163,7 @@ void xx_bflt_init(xx_bflt *reader, xx_io_device *device, int64_t base_address)
 }
 
 xx_bflt *xx_bflt_create(xx_io_device *device, int64_t base_address)
-{
-    xx_bflt *reader = (xx_bflt *)xx_mem_alloc(sizeof(*reader));
-    if (reader) xx_bflt_init(reader, device, base_address);
-    return reader;
-}
+XX_ARCHIVE_CREATE_BODY(xx_bflt, reader, xx_bflt_init, device, base_address)
 
 void xx_bflt_destroy(xx_bflt *reader)
 {

@@ -3,6 +3,7 @@
  * Independently implemented from: https://fits.gsfc.nasa.gov/standard40/fits_standard40aa-le.pdf
  * Stored encoded component extraction; no media decoding claims.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/fits/xx_fits.h"
 #include "../../xx_payload_members.h"
 
@@ -155,18 +156,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_fits_init(xx_fits *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_FITS, "fits");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_FITS, "fits")
 xx_fits *xx_fits_create(xx_io_device *d, int64_t b)
-{
-    xx_fits *r = (xx_fits *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_fits_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_fits, r, xx_fits_init, d, b)
 void xx_fits_destroy(xx_fits *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

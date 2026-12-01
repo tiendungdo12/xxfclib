@@ -4,6 +4,8 @@
  * XACT wave-bank header version44, little-endian noncompact buffered banks with up to1024 PCM8/PCM16 entries and optional fixed-size names. Validates five disjoint
  * segments, mini-format, duration/loop and wave extents. Exports encoded PCM entries; streaming/compact/ADPCM/XMA/WMA/seek tables and playback unsupported.
  */
+#include "../../xx_format_small_templates.h"
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/audio/microsoft_xwb/xx_microsoft_xwb.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -26,22 +28,11 @@ static bool overlap(uint64_t a, uint64_t n, uint64_t b, uint64_t m)
 }
 static bool emit(Abstractformat *f, pm_stream *s, const char *name, uint64_t at, uint64_t n, uint64_t total)
 {
-    size_t i;
-    if (!span(at, n, total) || total > (uint64_t)pm_available(f) || s->count >= 4096) return false;
-    for (i = 0; i < s->count; ++i)
-        if (overlap(at, n, (uint64_t)(s->items[i].offset - f->base_address), (uint64_t)s->items[i].size)) return false;
-    return pm_add(f, s, name, (int64_t)at, (int64_t)n);
+    return pm_add_disjoint(f, s, name, at, n, total, 4096);
 }
 static bool zname(Abstractformat *f, uint64_t at, uint64_t end, bool empty)
 {
-    uint8_t c;
-    uint64_t i;
-    if (at >= end || end > (uint64_t)pm_available(f)) return false;
-    for (i = 0; i < 4096 && at + i < end; ++i) {
-        if (!pm_read(f, (int64_t)(at + i), &c, 1)) return false;
-        if (!c) return empty || i != 0;
-    }
-    return false;
+    XX_FORMAT_ZNAME_OPTIONAL_BODY(f, at, end, empty)
 }
 static XXFC_MAYBE_UNUSED bool bom(const uint8_t *p, bool *be)
 {
@@ -105,18 +96,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_microsoft_xwb_init(xx_microsoft_xwb *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_MICROSOFT_XWB, "xwb");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_MICROSOFT_XWB, "xwb")
 xx_microsoft_xwb *xx_microsoft_xwb_create(xx_io_device *d, int64_t b)
-{
-    xx_microsoft_xwb *r = (xx_microsoft_xwb *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_microsoft_xwb_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_microsoft_xwb, r, xx_microsoft_xwb_init, d, b)
 void xx_microsoft_xwb_destroy(xx_microsoft_xwb *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

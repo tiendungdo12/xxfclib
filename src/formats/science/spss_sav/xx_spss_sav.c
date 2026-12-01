@@ -2,6 +2,7 @@
 
 /* SPDX-License-Identifier: MIT
  * Wire specification: https://raw.githubusercontent.com/WizardMac/ReadStat/master/src/spss/readstat_sav_read.c */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/science/spss_sav/xx_spss_sav.h"
 #include "../../common/xx_binary_cursor.h"
 
@@ -84,18 +85,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_spss_sav_init(xx_spss_sav *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SPSS_SAV, "spss_sav");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SPSS_SAV, "spss_sav")
 xx_spss_sav *xx_spss_sav_create(xx_io_device *d, int64_t b)
-{
-    xx_spss_sav *r = (xx_spss_sav *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_spss_sav_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_spss_sav, r, xx_spss_sav_init, d, b)
 void xx_spss_sav_destroy(xx_spss_sav *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

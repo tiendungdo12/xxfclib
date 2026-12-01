@@ -3,6 +3,7 @@
  * Layout reference: https://android.googlesource.com/platform/external/avb/+/refs/heads/main/libavb/avb_vbmeta_image.h
  * Exports bounded authentication/key/descriptor components. Does not verify signatures or establish trust.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/firmware/android_vbmeta/xx_android_vbmeta.h"
 #include "../../xx_payload_members.h"
 #include "xxfclib/data/xx_data.h"
@@ -53,18 +54,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_android_vbmeta_init(xx_android_vbmeta *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_ANDROID_VBMETA, "android_vbmeta");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_ANDROID_VBMETA, "android_vbmeta")
 xx_android_vbmeta *xx_android_vbmeta_create(xx_io_device *d, int64_t b)
-{
-    xx_android_vbmeta *r = (xx_android_vbmeta *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_android_vbmeta_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_android_vbmeta, r, xx_android_vbmeta_init, d, b)
 void xx_android_vbmeta_destroy(xx_android_vbmeta *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

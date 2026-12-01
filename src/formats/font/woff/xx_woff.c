@@ -3,6 +3,7 @@
  * Layout reference: https://www.w3.org/TR/WOFF/
  * WOFF 1.0, stored and zlib tables plus metadata/private data; verifies zlib and table checksums. No font rendering.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/font/woff/xx_woff.h"
 #include "../../xx_payload_members.h"
 #include "../sfnt/xx_font_table_impl.h"
@@ -95,18 +96,9 @@ static bool pm_parse(Abstractformat *f, pm_stream *s, xx_pd_struct *pd)
 }
 
 void xx_woff_init(xx_woff *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_WOFF, "woff");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_WOFF, "woff")
 xx_woff *xx_woff_create(xx_io_device *d, int64_t b)
-{
-    xx_woff *r = (xx_woff *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_woff_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_woff, r, xx_woff_init, d, b)
 void xx_woff_destroy(xx_woff *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

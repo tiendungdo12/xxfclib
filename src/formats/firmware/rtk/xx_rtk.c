@@ -1,7 +1,10 @@
+#include "../../xx_archive_reader_common.h"
 /* Copyright (c) 2026 hors<horsicq@gmail.com>
  * SPDX-License-Identifier: MIT
  */
 
+#include "../../xx_archive_reader_templates.h"
+#include "../../xx_format_io_helpers.h"
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/formats/firmware/rtk/xx_rtk.h"
 #include "../../common/xx_format_options.h"
@@ -15,6 +18,7 @@
 /* Registration placeholder. xxfc_defs.h is shared and is not edited from
  * here, so the file-type constant is supplied locally until the enumerator
  * lands. Delete this block once XX_FILE_TYPE_RTK exists in the enum. */
+#include "../../xx_format_arithmetic.h"
 #ifdef RTK
 #define XX_RTK_FILE_TYPE XX_FILE_TYPE_RTK
 #else
@@ -47,26 +51,12 @@ static void xx_rtk_vtable_destroy(Abstractformat *self);
  * header and can name a position past the 2 GiB `long` ceiling on Win64. */
 static bool xx_rtk_read_at(xx_io_device *device, int64_t offset, void *data, size_t size)
 {
-    uint8_t *out = (uint8_t *)data;
-    size_t done = 0U;
-    if (!device || (!data && size != 0U) || offset < 0 || xx_io_seek64(device, offset, SEEK_SET) != 0) {
-        return false;
-    }
-    while (done < size) {
-        ssize_t got = xx_io_read(device, out + done, size - done);
-        if (got <= 0 || (size_t)got > size - done) return false;
-        done += (size_t)got;
-    }
-    return true;
+    return (data != NULL || size == 0U) && xx_format_read_exact_abs(device, offset, data, size, SIZE_MAX);
 }
 
 static bool xx_rtk_add(int64_t left, uint64_t right, int64_t *result)
 {
-    if (!result || left < 0 || right > (uint64_t)(INT64_MAX - left)) {
-        return false;
-    }
-    *result = left + (int64_t)right;
-    return true;
+    return xx_format_add_nonnegative(left, right, result);
 }
 
 static bool xx_rtk_range_within(int64_t total_size, int64_t offset, int64_t size)
@@ -169,11 +159,7 @@ void xx_rtk_init(xx_rtk *rtk, xx_io_device *dev, int64_t base_address)
 }
 
 xx_rtk *xx_rtk_create(xx_io_device *dev, int64_t base_address)
-{
-    xx_rtk *rtk = (xx_rtk *)xx_mem_alloc(sizeof(*rtk));
-    if (rtk) xx_rtk_init(rtk, dev, base_address);
-    return rtk;
-}
+XX_ARCHIVE_CREATE_BODY(xx_rtk, rtk, xx_rtk_init, dev, base_address)
 
 void xx_rtk_destroy(xx_rtk *rtk)
 {
@@ -249,14 +235,12 @@ bool xx_rtk_handle_base_info(Abstractformat *self, xx_pd_struct *pd)
 
 int64_t xx_rtk_get_format_size(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return -1;
-    return self->format_size;
+    return xx_archive_size_cached(self, pd, -1, false);
 }
 
 uint64_t xx_rtk_get_number_of_archive_records(Abstractformat *self, xx_pd_struct *pd)
 {
-    if (!self || (!self->base_info_handled && !xx_format_handle_base_info(self, pd))) return 0U;
-    return ((xx_rtk *)self)->number_of_records;
+    XX_ARCHIVE_COUNT_CACHED_BODY(self, pd, ((xx_rtk *)self)->number_of_records, false)
 }
 
 xx_archive_record_state *xx_rtk_create_archive_records_reading(Abstractformat *self, const xx_list_s *options, xx_pd_struct *pd)

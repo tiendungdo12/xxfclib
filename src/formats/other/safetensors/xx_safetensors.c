@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://github.com/safetensors/safetensors */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/safetensors/xx_safetensors.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_security_framing.h"
@@ -256,18 +257,9 @@ done:
 }
 
 void xx_safetensors_init(xx_safetensors *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_SAFETENSORS, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_SAFETENSORS, "bin")
 xx_safetensors *xx_safetensors_create(xx_io_device *d, int64_t b)
-{
-    xx_safetensors *r = (xx_safetensors *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_safetensors_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_safetensors, r, xx_safetensors_init, d, b)
 void xx_safetensors_destroy(xx_safetensors *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

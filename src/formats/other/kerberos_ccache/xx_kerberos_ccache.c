@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: MIT. Bounded typed components; payloads never executed.
  */
 /* Primary: https://web.mit.edu/kerberos/krb5-latest/doc/formats/ccache_file_format.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/kerberos_ccache/xx_kerberos_ccache.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_network_packet.h"
@@ -109,18 +110,9 @@ done:
 }
 
 void xx_kerberos_ccache_init(xx_kerberos_ccache *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_KERBEROS_CCACHE, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_KERBEROS_CCACHE, "bin")
 xx_kerberos_ccache *xx_kerberos_ccache_create(xx_io_device *d, int64_t b)
-{
-    xx_kerberos_ccache *r = (xx_kerberos_ccache *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_kerberos_ccache_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_kerberos_ccache, r, xx_kerberos_ccache_init, d, b)
 void xx_kerberos_ccache_destroy(xx_kerberos_ccache *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

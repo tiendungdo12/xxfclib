@@ -3,6 +3,7 @@
  * Bounded primary grammar. Payloads are never executed.
  */
 /* Primary: https://www.rfc-editor.org/rfc/rfc6960.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/ocsp_response/xx_ocsp_response.h"
 #include "xxfclib/data/xx_data.h"
 #include "../../common/xx_protocol_framing.h"
@@ -99,18 +100,9 @@ done:
 }
 
 void xx_ocsp_response_init(xx_ocsp_response *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_OCSP_RESPONSE, "bin");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_OCSP_RESPONSE, "bin")
 xx_ocsp_response *xx_ocsp_response_create(xx_io_device *d, int64_t b)
-{
-    xx_ocsp_response *r = (xx_ocsp_response *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_ocsp_response_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_ocsp_response, r, xx_ocsp_response_init, d, b)
 void xx_ocsp_response_destroy(xx_ocsp_response *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

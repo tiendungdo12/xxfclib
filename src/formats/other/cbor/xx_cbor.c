@@ -3,6 +3,7 @@
  * Bounded primary-layout reader. Payloads are never executed.
  */
 /* Primary layout: https://www.rfc-editor.org/rfc/rfc8949.html */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/other/cbor/xx_cbor.h"
 #include "../../common/xx_container_codec_helpers.h"
 
@@ -80,18 +81,9 @@ done:
     return ok;
 }
 void xx_cbor_init(xx_cbor *r, xx_io_device *d, int64_t b)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, b, XX_FILE_TYPE_CBOR, "cbor");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, b, XX_FILE_TYPE_CBOR, "cbor")
 xx_cbor *xx_cbor_create(xx_io_device *d, int64_t b)
-{
-    xx_cbor *r = (xx_cbor *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_cbor_init(r, d, b);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_cbor, r, xx_cbor_init, d, b)
 void xx_cbor_destroy(xx_cbor *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);

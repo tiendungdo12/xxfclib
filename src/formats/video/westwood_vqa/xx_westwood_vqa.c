@@ -5,6 +5,7 @@
  * encoded components are exported; version3/high-color/unknown extensions and rendering are unsupported. File limit64MiB, member limit4096. No payload or external
  * resource is executed.
  */
+#include "../../xx_archive_reader_templates.h"
 #include "xxfclib/formats/video/westwood_vqa/xx_westwood_vqa.h"
 #include "../../common/xx_audiovisual_components.h"
 static bool audiovisual_quick(Abstractformat *f, uint64_t n)
@@ -105,18 +106,9 @@ static bool audiovisual_parse(Abstractformat *f, pm_stream *s, const uint8_t *b,
 }
 
 void xx_westwood_vqa_init(xx_westwood_vqa *r, xx_io_device *d, int64_t at)
-{
-    if (r) {
-        xx_mem_zero(r, sizeof(*r));
-        pm_init(&r->format, d, at, XX_FILE_TYPE_WESTWOOD_VQA, "vqa");
-    }
-}
+XX_PAYLOAD_INIT_BODY(r, d, at, XX_FILE_TYPE_WESTWOOD_VQA, "vqa")
 xx_westwood_vqa *xx_westwood_vqa_create(xx_io_device *d, int64_t at)
-{
-    xx_westwood_vqa *r = (xx_westwood_vqa *)xx_mem_alloc(sizeof(*r));
-    if (r) xx_westwood_vqa_init(r, d, at);
-    return r;
-}
+XX_ARCHIVE_CREATE_BODY(xx_westwood_vqa, r, xx_westwood_vqa_init, d, at)
 void xx_westwood_vqa_destroy(xx_westwood_vqa *r)
 {
     if (r) xx_format_cleanup_extra_parameters(&r->format);
