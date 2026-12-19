@@ -81,9 +81,9 @@ typedef struct pdf_document {
     uint32_t info_id, info_generation;
     pdf_value *encryption;
     bool xmp_done;
-    char *xmp[8];
+    char *xmp[11];
     bool has_info, recovered;
-    bool has_root, encrypted, encryption_known;
+    bool has_root, encrypted, encryption_known, encryption_ambiguous;
 } pdf_document;
 typedef struct {
     pdf_document *doc;
@@ -437,6 +437,19 @@ static pdf_value *pdf_key(pdf_value *dict, const char *key)
         if (pdf_name(p, key)) result = p->next;
     return result;
 }
+/* XMP filter parameters must not contain ambiguous duplicate dictionary keys. */
+static bool pdf_unique_parameter_keys(pdf_value *dict)
+{
+    pdf_value *p, *q;
+    size_t count = 0;
+    if (!dict || dict->type != PV_DICT) return false;
+    for (p = dict->child; p && p->next; p = p->next->next) {
+        if (p->type != PV_NAME || ++count > 128U) return false;
+        for (q = dict->child; q != p; q = q->next->next)
+            if (q->size == p->size && (!p->size || !xx_rt_memcmp(q->text, p->text, p->size))) return false;
+    }
+    return !p;
+}
 static bool pdf_integer(pdf_value *v, uint64_t *n)
 {
     if (!v || v->type != PV_INT || v->integer < 0) return false;
@@ -457,8 +470,10 @@ static pdf_value *pdf_resolve(pdf_document *d, pdf_value *v)
 {
     unsigned i;
     for (i = 0; v && v->type == PV_REF && i < PDF_MAX_DEPTH; ++i) {
-        pdf_entry *e = pdf_lookup(d, (uint32_t)v->integer);
-        if (!e || !e->kind || e->generation != v->generation || !pdf_load(d, e)) return NULL;
+        pdf_entry *e;
+        if (v->integer <= 0 || (uint64_t)v->integer > UINT32_MAX) return NULL;
+        e = pdf_lookup(d, (uint32_t)v->integer);
+        if (!e || !e->kind || (d->encrypted && e->kind != 1U) || e->generation != v->generation || !pdf_load(d, e)) return NULL;
         v = e->value;
     }
     return v && v->type != PV_REF ? v : NULL;
@@ -617,9 +632,13 @@ static bool pdf_add_entry(pdf_document *d, uint32_t id, uint32_t gen, uint32_t k
 static bool pdf_xref(pdf_document *, int64_t, unsigned, bool);
 static bool pdf_trailer(pdf_document *d, pdf_value *dict, unsigned revision, bool hybrid)
 {
-    pdf_value *v;
+    pdf_value *v, *p;
     uint64_t offset;
+    unsigned encrypt_count = 0;
     if (!dict || dict->type != PV_DICT) return false;
+    for (p = dict->child; p && p->next; p = p->next->next)
+        if (pdf_name(p, "Encrypt")) ++encrypt_count;
+    if (encrypt_count > 1) d->encryption_ambiguous = true;
     v = pdf_key(dict, "Root");
     if (!d->has_root && v) {
         if (v->type != PV_REF || v->integer <= 0) return false;
@@ -915,7 +934,7 @@ static void pdf_document_free(pdf_document *d)
         pdf_release(d, d->entries[i].attachment);
     }
     pdf_value_free(d, d->encryption);
-    for (i = 0; i < 8; ++i) xx_str_free(d->xmp[i]);
+    for (i = 0; i < 11; ++i) xx_str_free(d->xmp[i]);
     pdf_release(d, d->entries);
     pdf_release(d, d->members);
     xx_mem_free(d);
@@ -1172,7 +1191,7 @@ static pdf_document *pdf_parse(Abstractformat *f, xx_pd_struct *pd)
         d->encryption = NULL;
         d->has_info = false;
         d->visited_count = 0;
-        d->has_root = d->encrypted = d->encryption_known = false;
+        d->has_root = d->encrypted = d->encryption_known = d->encryption_ambiguous = false;
         d->end = d->span;
     }
 fail:
@@ -1865,7 +1884,7 @@ typedef struct
     char prefix[128], uri[512];
     int depth;
 } pdf_xmp_binding;
-static const char *const pdf_xmp_keys[8] = {"Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate"};
+static const char *const pdf_xmp_keys[11] = {"Title", "Author", "Subject", "Keywords", "Creator", "Producer", "CreationDate", "ModDate", "PDFApart", "PDFAconformance", "PDFUApart"};
 static const char *pdf_xmp_uri(pdf_xmp_binding *b, size_t count, const char *prefix)
 {
     while (count)
@@ -1923,6 +1942,15 @@ static int pdf_xmp_field(const char *uri, const char *local)
         if (!xx_rt_strcmp(local, "ModifyDate"))
             return 7;
     }
+    else if (!xx_rt_strcmp(uri, "http://www.aiim.org/pdfa/ns/id/"))
+    {
+        if (!xx_rt_strcmp(local, "part")) return 8;
+        if (!xx_rt_strcmp(local, "conformance")) return 9;
+    }
+    else if (!xx_rt_strcmp(uri, "http://www.aiim.org/pdfua/ns/id/"))
+    {
+        if (!xx_rt_strcmp(local, "part")) return 10;
+    }
     return -1;
 }
 static bool pdf_xmp_valid_utf8(const uint8_t *p, size_t n)
@@ -1979,11 +2007,13 @@ static bool pdf_xmp_parse(pdf_document *d, const uint8_t *data, size_t size)
     pdf_xmp_binding *bindings;
     size_t nb = 0, nodes = 0;
     int depth = 0, rdfdepth = 0, descdepth = 0, prop = -1, propdepth = 0, leafdepth = 0, roots = 0;
-    bool rdf_seen = false;
+    bool rdf_seen = false, pdfa_invalid = false, pdfua_invalid = false;
+    bool description_empty_about = false, description_conflicting_subject = false, pdfa_owner_empty = false, pdfua_owner_empty = false;
+    int description_serial = 0, pdfa_owner = 0, pdfua_owner = 0;
     char value[PDF_XMP_VALUE + 1];
     size_t used = 0;
-    bool prefer = false, best[8] = {false}, fieldseen[8] = {false}, ok = false;
-    char *result[8] = {NULL};
+    bool prefer = false, best[11] = {false}, fieldseen[11] = {false}, ok = false;
+    char *result[11] = {NULL};
     size_t i;
     if (!pdf_xmp_valid_utf8(data, size))
         return false;
@@ -2023,7 +2053,12 @@ static bool pdf_xmp_parse(pdf_document *d, const uint8_t *data, size_t size)
             }
             if (!pdf_xmp_name(bindings, nb, xx_xml_name(&x), false, &uri, &local))
                 goto done;
-            if (!xx_rt_strcmp(uri, rdf) && !xx_rt_strcmp(local, "RDF"))
+            if (prop >= 8 && depth > propdepth)
+            {
+                if (prop == 10) pdfua_invalid = true; else pdfa_invalid = true;
+                leafdepth = 0;
+            }
+            else if (!xx_rt_strcmp(uri, rdf) && !xx_rt_strcmp(local, "RDF"))
             {
                 if (rdfdepth || rdf_seen)
                     goto done;
@@ -2033,6 +2068,18 @@ static bool pdf_xmp_parse(pdf_document *d, const uint8_t *data, size_t size)
             else if (rdfdepth && depth == rdfdepth + 1 && !xx_rt_strcmp(uri, rdf) && !xx_rt_strcmp(local, "Description"))
             {
                 descdepth = depth;
+                ++description_serial;
+                description_empty_about = false;
+                description_conflicting_subject = false;
+                for (a = 0; a < xx_xml_attribute_count(&x); a++) {
+                    const xx_xml_attribute *v = xx_xml_attribute_at(&x, a);
+                    const char *au, *al;
+                    if (!xx_rt_strcmp(v->name, "xmlns") || !xx_rt_strncmp(v->name, "xmlns:", 6)) continue;
+                    if (!pdf_xmp_name(bindings, nb, v->name, true, &au, &al)) goto done;
+                    if (!xx_rt_strcmp(au, rdf) && !xx_rt_strcmp(al, "about") && !v->value[0]) description_empty_about = true;
+                    if (!xx_rt_strcmp(au, rdf) && (!xx_rt_strcmp(al, "ID") || !xx_rt_strcmp(al, "nodeID"))) description_conflicting_subject = true;
+                }
+                if (description_conflicting_subject) description_empty_about = false;
                 for (a = 0; a < xx_xml_attribute_count(&x); a++)
                 {
                     const xx_xml_attribute *v = xx_xml_attribute_at(&x, a);
@@ -2044,6 +2091,20 @@ static bool pdf_xmp_parse(pdf_document *d, const uint8_t *data, size_t size)
                     f = pdf_xmp_field(uri, local);
                     if (f >= 0)
                     {
+                        if (f >= 8 && !description_empty_about) continue;
+                        if (f >= 8) {
+                            int *owner = f == 10 ? &pdfua_owner : &pdfa_owner;
+                            bool *invalid = f == 10 ? &pdfua_invalid : &pdfa_invalid;
+                            bool *owner_empty = f == 10 ? &pdfua_owner_empty : &pdfa_owner_empty;
+                            if ((*owner && *owner != description_serial && !(*owner_empty && description_empty_about)) || fieldseen[f]) *invalid = true;
+                            *owner = description_serial;
+                            *owner_empty = description_empty_about;
+                            if (fieldseen[f]) continue;
+                        }
+                        if (xx_rt_strlen(v->value) > PDF_XMP_VALUE && f >= 8) {
+                            if (f == 10) pdfua_invalid = true; else pdfa_invalid = true;
+                            continue;
+                        }
                         if (fieldseen[f] || xx_rt_strlen(v->value) > PDF_XMP_VALUE)
                             goto done;
                         fieldseen[f] = true;
@@ -2053,10 +2114,25 @@ static bool pdf_xmp_parse(pdf_document *d, const uint8_t *data, size_t size)
                     }
                 }
             }
-            else if (descdepth && depth == descdepth + 1 && (i = (size_t)(pdf_xmp_field(uri, local) + 1)) != 0)
+            else if (descdepth && depth == descdepth + 1 && (i = (size_t)(pdf_xmp_field(uri, local) + 1)) != 0 && (i <= 8 || description_empty_about))
             {
                 prop = (int)i - 1;
-                if (fieldseen[prop])
+                if (prop >= 8) {
+                    int *owner = prop == 10 ? &pdfua_owner : &pdfa_owner;
+                    bool *invalid = prop == 10 ? &pdfua_invalid : &pdfa_invalid;
+                    bool *owner_empty = prop == 10 ? &pdfua_owner_empty : &pdfa_owner_empty;
+                    for (a = 0; a < xx_xml_attribute_count(&x); ++a) {
+                        const xx_xml_attribute *v = xx_xml_attribute_at(&x, a);
+                        const char *au, *al;
+                        if (!xx_rt_strcmp(v->name, "xmlns") || !xx_rt_strncmp(v->name, "xmlns:", 6)) continue;
+                        if (!pdf_xmp_name(bindings, nb, v->name, true, &au, &al)) goto done;
+                        if (!xx_rt_strcmp(au, rdf) && (!xx_rt_strcmp(al, "resource") || !xx_rt_strcmp(al, "parseType") || !xx_rt_strcmp(al, "nodeID"))) *invalid = true;
+                    }
+                    if ((*owner && *owner != description_serial && !(*owner_empty && description_empty_about)) || fieldseen[prop]) *invalid = true;
+                    *owner = description_serial;
+                    *owner_empty = description_empty_about;
+                }
+                if (fieldseen[prop] && prop < 8)
                     goto done;
                 fieldseen[prop] = true;
                 propdepth = depth;
@@ -2122,8 +2198,12 @@ static bool pdf_xmp_parse(pdf_document *d, const uint8_t *data, size_t size)
         {
             const char *t = xx_xml_text(&x);
             size_t n = xx_rt_strlen(t);
-            if (n > PDF_XMP_VALUE - used)
-                goto done;
+            if (n > PDF_XMP_VALUE - used) {
+                if (prop < 8) goto done;
+                if (prop == 10) pdfua_invalid = true; else pdfa_invalid = true;
+                leafdepth = 0;
+                continue;
+            }
             xx_rt_memcpy(value + used, t, n);
             used += n;
             value[used] = 0;
@@ -2159,14 +2239,16 @@ static bool pdf_xmp_parse(pdf_document *d, const uint8_t *data, size_t size)
     }
     if (xx_xml_failed(&x) || depth || roots != 1 || !rdf_seen || xx_pd_is_stopped(d->pd))
         goto done;
-    for (i = 0; i < 8; i++)
+    if (pdfa_invalid) { xx_str_free(result[8]); result[8] = NULL; xx_str_free(result[9]); result[9] = NULL; }
+    if (pdfua_invalid) { xx_str_free(result[10]); result[10] = NULL; }
+    for (i = 0; i < 11; i++)
     {
         d->xmp[i] = result[i];
         result[i] = NULL;
     }
     ok = true;
 done:
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < 11; i++)
         xx_str_free(result[i]);
     xx_xml_cleanup(&x);
     xx_mem_free(bindings);
@@ -2211,6 +2293,57 @@ fail:
     xx_mem_free(out);
     return NULL;
 }
+/* Only Standard V4/V5 explicitly provide the metadata exemption.  Never
+ * infer it from XML-looking bytes or an unrelated encryption dictionary. */
+static bool pdf_clear_xmp(pdf_document *d, bool stream_identity)
+{
+    pdf_value *dict, *filter, *version, *revision, *flag, *stm, *p;
+    pdf_entry *entry;
+    unsigned seen_filter = 0, seen_v = 0, seen_r = 0, seen_flag = 0, seen_stm = 0;
+    if (!d->encrypted) return true;
+    if (d->recovered || !d->encryption_known || d->encryption_ambiguous) return false;
+    if (!d->encryption || d->encryption->type != PV_REF || d->encryption->integer <= 0 || d->encryption->integer > UINT32_MAX) return false;
+    entry = pdf_lookup(d, (uint32_t)d->encryption->integer);
+    if (!entry || entry->kind != 1U || entry->generation != d->encryption->generation) return false;
+    dict = pdf_resolve(d, d->encryption);
+    if (!dict || dict->type != PV_DICT) return false;
+    for (p = dict->child; p && p->next; p = p->next->next) {
+        if (pdf_name(p, "Filter")) ++seen_filter;
+        else if (pdf_name(p, "V")) ++seen_v;
+        else if (pdf_name(p, "R")) ++seen_r;
+        else if (pdf_name(p, "EncryptMetadata")) ++seen_flag;
+        else if (pdf_name(p, "StmF")) ++seen_stm;
+    }
+    if (seen_filter == 1 && seen_v == 1 && seen_stm <= 1 && seen_flag <= 1 && pdf_name(pdf_key(dict, "Filter"), "Adobe.PubSec")) {
+        pdf_value *sub = pdf_key(dict, "SubFilter"), *v = pdf_key(dict, "V"), *s = pdf_key(dict, "StmF");
+        pdf_value *cf = pdf_key(dict, "CF"), *item = NULL, *meta = NULL;
+        unsigned nsub = 0, ncf = 0, nitem = 0, nmeta = 0;
+        for (p = dict->child; p && p->next; p = p->next->next) {
+            if (pdf_name(p, "SubFilter")) ++nsub;
+            if (pdf_name(p, "CF")) ++ncf;
+        }
+        if (nsub != 1 || !pdf_name(sub, "adbe.pkcs7.s5") || !v || v->type != PV_INT || v->integer != 4 || (s && s->type != PV_NAME)) return false;
+        if (stream_identity || !s || pdf_name(s, "Identity")) return true;
+        if (ncf != 1 || !cf || cf->type != PV_DICT) return false;
+        for (p = cf->child; p && p->next; p = p->next->next) if (pdf_name(p, (const char *)s->text)) { ++nitem; item = p->next; }
+        if (nitem != 1 || !item || item->type != PV_DICT) return false;
+        for (p = item->child; p && p->next; p = p->next->next) if (pdf_name(p, "EncryptMetadata")) { ++nmeta; meta = p->next; }
+        return nmeta == 1 && meta && meta->type == PV_OTHER && meta->raw && meta->raw_size == 5 && !xx_rt_memcmp(meta->raw, "false", 5);
+    }
+    if (seen_filter != 1 || seen_v != 1 || seen_r != 1 || seen_flag > 1 || seen_stm > 1) return false;
+    filter = pdf_key(dict, "Filter");
+    version = pdf_key(dict, "V");
+    revision = pdf_key(dict, "R");
+    flag = pdf_key(dict, "EncryptMetadata");
+    stm = pdf_key(dict, "StmF");
+    if (stm && stm->type != PV_NAME) return false;
+    return pdf_name(filter, "Standard") && version && version->type == PV_INT &&
+           revision && revision->type == PV_INT &&
+           ((version->integer == 4 && revision->integer == 4) ||
+            (version->integer == 5 && (revision->integer == 5 || revision->integer == 6))) &&
+           ((stream_identity && (!seen_flag || (flag && flag->type == PV_OTHER && flag->raw && ((flag->raw_size == 4 && !xx_rt_memcmp(flag->raw, "true", 4)) || (flag->raw_size == 5 && !xx_rt_memcmp(flag->raw, "false", 5)))))) || (seen_flag == 1 && flag && flag->type == PV_OTHER && flag->raw && flag->raw_size == 5 && !xx_rt_memcmp(flag->raw, "false", 5)) ||
+            ((!seen_stm || (seen_stm == 1 && pdf_name(stm, "Identity"))) && (!seen_flag || (flag && flag->type == PV_OTHER && flag->raw && ((flag->raw_size == 4 && !xx_rt_memcmp(flag->raw, "true", 4)) || (flag->raw_size == 5 && !xx_rt_memcmp(flag->raw, "false", 5)))))));
+}
 static void pdf_xmp_load(pdf_document *d)
 {
     pdf_entry *root, *stream;
@@ -2220,7 +2353,7 @@ static void pdf_xmp_load(pdf_document *d)
     if (d->xmp_done)
         return;
     d->xmp_done = true;
-    if (d->encrypted || !d->has_root)
+    if (!d->has_root)
         return;
     root = pdf_lookup(d, d->root_id);
     if (!root || !root->kind || root->generation != d->root_generation || !pdf_load(d, root) || !pdf_name(pdf_key(root->value, "Type"), "Catalog"))
@@ -2232,7 +2365,49 @@ static void pdf_xmp_load(pdf_document *d)
     if (!stream || !stream->kind || stream->generation != ref->generation || !pdf_load(d, stream) || !pdf_name(pdf_key(stream->value, "Type"), "Metadata") ||
         !pdf_name(pdf_key(stream->value, "Subtype"), "XML"))
         return;
-    if (pdf_decode(d, stream, PDF_XMP_LIMIT, d->limit, &bytes, &size, &cap))
+    {
+    bool identity = false;
+    pdf_value *filters = pdf_key(stream->value, "Filter"), *params = pdf_key(stream->value, "DecodeParms");
+    pdf_entry copy = *stream;
+    if (filters && ((filters->type == PV_ARRAY && filters->child && pdf_name(filters->child, "Crypt")) || pdf_name(filters, "Crypt"))) {
+        bool array = filters->type == PV_ARRAY;
+        pdf_value *first, *name;
+        pdf_value *p; unsigned nfilter = 0, nparams = 0, nname = 0, nkeys = 0;
+        bool aligned = true; size_t filter_count = 0, param_count = 0, i;
+        if (params && !(params = pdf_resolve(d, params))) return;
+        first = array ? (params && params->type == PV_ARRAY ? params->child : NULL) : params;
+        if (first && !(first = pdf_resolve(d, first))) return;
+        name = first && first->type == PV_DICT ? pdf_key(first, "Name") : NULL;
+        if (name && !(name = pdf_resolve(d, name))) return;
+        if (array) {
+            for (p = filters->child; p; p = p->next) { if (p->type != PV_NAME) aligned = false; ++filter_count; }
+            if (params && params->type == PV_ARRAY) {
+                for (p = params->child; p; p = p->next) {
+                    pdf_value *resolved = pdf_resolve(d, p);
+                    if (!resolved || (resolved->type != PV_NULL &&
+                        (resolved->type != PV_DICT || !pdf_unique_parameter_keys(resolved)))) aligned = false;
+                    ++param_count;
+                }
+                if (param_count != filter_count) aligned = false;
+            } else if (params && params->type != PV_NULL) aligned = false;
+            if (filter_count != copy.filter_count) aligned = false;
+        }
+        for (p = stream->value->child; p && p->next; p = p->next->next) {
+            if (pdf_name(p, "Filter")) ++nfilter;
+            if (pdf_name(p, "DecodeParms")) ++nparams;
+        }
+        if (first && first->type == PV_DICT) for (p = first->child; p && p->next; p = p->next->next) {
+            ++nkeys; if (pdf_name(p, "Name")) ++nname;
+        }
+        if (nfilter == 1 && nparams <= 1 && (!params || params->type == PV_NULL ||
+            (first && (first->type == PV_NULL || (first->type == PV_DICT && nname <= 1 && nkeys == nname && (!name || pdf_name(name, "Identity")))))) &&
+            ((!array && copy.filter_count == 1) || (array && aligned))) {
+            identity = true;
+            if (array) { for (i = 1; i < copy.filter_count; ++i) copy.filters[i - 1] = copy.filters[i]; --copy.filter_count; }
+            else copy.filter_count = 0;
+        }
+    }
+    if (pdf_clear_xmp(d, identity) && pdf_decode(d, &copy, PDF_XMP_LIMIT, d->limit, &bytes, &size, &cap))
     {
         int order = 0;
         if (size >= 2 && bytes[0] == 0xff && bytes[1] == 0xfe)
@@ -2259,22 +2434,24 @@ static void pdf_xmp_load(pdf_document *d)
             (void)pdf_xmp_parse(d, bytes, size);
     }
     xx_mem_free(bytes);
+    }
 }
 char *xx_pdf_get_document_info(xx_pdf *pdf, const char *key, xx_pd_struct *pd)
 {
-    char *out = pdf_document_info_only(pdf, key, pd);
+    bool profile = key && (!xx_rt_strcmp(key, "PDFApart") || !xx_rt_strcmp(key, "PDFAconformance") || !xx_rt_strcmp(key, "PDFUApart"));
+    char *out = profile ? NULL : pdf_document_info_only(pdf, key, pd);
     pdf_document *d;
     size_t i;
-    if (out || !pdf || !key || !(d = (pdf_document *)pdf->document) || d->encrypted)
+    if (out || !pdf || !key || !(d = (pdf_document *)pdf->document))
         return out;
-    if (d->has_info)
+    if (!profile && !d->encrypted && d->has_info)
     {
         pdf_entry *entry = pdf_lookup(d, d->info_id);
         if (entry && entry->kind && entry->generation == d->info_generation && pdf_load(d, entry) && entry->value && entry->value->type == PV_DICT &&
             pdf_key(entry->value, key))
             return NULL;
     }
-    for (i = 0; i < 8; i++)
+    for (i = 0; i < 11; i++)
         if (!xx_rt_strcmp(key, pdf_xmp_keys[i]))
         {
             pdf_xmp_load(d);
