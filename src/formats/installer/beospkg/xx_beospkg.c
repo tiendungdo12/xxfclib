@@ -81,6 +81,7 @@ typedef struct beos_stream_s {
     uint8_t *image;
     int64_t image_size;
     int64_t archive_size;
+    xx_archive_output_index outnames; /* output-path clashes, built on the first extraction */
 } beos_stream;
 
 typedef struct beos_tag_s {
@@ -352,6 +353,7 @@ static void beos_stream_free(void *opaque)
         if (stream->items[index].name) xx_str_free(stream->items[index].name);
     if (stream->items) xx_mem_free(stream->items);
     if (stream->image) xx_mem_free(stream->image);
+    xx_archive_output_index_free(&stream->outnames);
     xx_mem_free(stream);
 }
 
@@ -581,7 +583,7 @@ bool xx_beospkg_unpack_current_archive_record(Abstractformat *format, xx_archive
     if (!plain) goto done;
     {
         size_t produced = 0U;
-        if (!xx_zlib_stream_decode_memory(stream->image + member->stream_offset, (size_t)member->compressed_size, plain, plain_size, &produced) || produced != plain_size)
+        if (!xx_zlib_stream_decode_memory_checked(stream->image + member->stream_offset, (size_t)member->compressed_size, plain, plain_size, &produced, NULL, 0U) || produced != plain_size)
             goto done;
     }
     path_option = xx_format_find_option(&state->options, XX_META_ID_OPT_UNPACK_PATH);
@@ -596,7 +598,7 @@ bool xx_beospkg_unpack_current_archive_record(Abstractformat *format, xx_archive
     }
     if (!base) goto done;
     relative = xx_archive_output_name(member->name, 65001, 0);
-    if (relative) XX_ARCHIVE_OUTPUT_RESOLVE(relative, stream->items, stream->count, stream->index, name, 65001, 0);
+    if (relative) XX_ARCHIVE_OUTPUT_RESOLVE(relative, &stream->outnames, stream->items, stream->count, stream->index, name, 65001, 0, pd);
     if (!relative) goto done;
     path = (base[0] && base[xx_str_len(base) - 1U] != '/' && base[xx_str_len(base) - 1U] != '\\') ? xx_str_concat3(base, "/", relative) : xx_str_concat(base, relative);
     if (!path || !xx_store_create_dirs_a(path, false)) goto done;
