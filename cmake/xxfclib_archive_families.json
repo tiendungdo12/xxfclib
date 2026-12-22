@@ -4302,11 +4302,14 @@
    "own_component": false,
    "sort": false,
    "codepages": false,
-   "codecs": [],
+   "codecs": [
+    "lpaq"
+   ],
    "formats": [
     "archive/lpaq8"
    ],
    "sources": [
+    "src/algo/lpaq/xx_lpaq.c",
     "src/formats/archive/lpaq8/xx_lpaq8.c",
     "src/formats/archive/lpaq8/xx_lpaq8_extractor.c"
    ]
@@ -10710,10 +10713,12 @@
    "codepages": false,
    "codecs": [],
    "formats": [
+    "archive/uue",
     "document/gnu_gettext_mo",
     "document/ue2_documents"
    ],
    "sources": [
+    "src/formats/archive/uue/xx_uue.c",
     "src/formats/document/gnu_gettext_mo/xx_gnu_gettext_mo_extractor.c",
     "src/formats/document/ue2_documents/xx_ue2_documents.c"
    ]
@@ -10824,10 +10829,12 @@
    "codepages": false,
    "codecs": [],
    "formats": [
+    "archive/uue",
     "document/mime_message",
     "document/ue2_documents"
    ],
    "sources": [
+    "src/formats/archive/uue/xx_uue.c",
     "src/formats/document/mime_message/xx_mime_message_extractor.c",
     "src/formats/document/ue2_documents/xx_ue2_documents.c"
    ]
@@ -10974,10 +10981,12 @@
    "codepages": false,
    "codecs": [],
    "formats": [
+    "archive/uue",
     "document/qt_qm",
     "document/ue2_documents"
    ],
    "sources": [
+    "src/formats/archive/uue/xx_uue.c",
     "src/formats/document/qt_qm/xx_qt_qm_extractor.c",
     "src/formats/document/ue2_documents/xx_ue2_documents.c"
    ]
@@ -11111,10 +11120,12 @@
    "codepages": false,
    "codecs": [],
    "formats": [
+    "archive/uue",
     "document/ue2_documents",
     "document/windows_help"
    ],
    "sources": [
+    "src/formats/archive/uue/xx_uue.c",
     "src/formats/document/ue2_documents/xx_ue2_documents.c",
     "src/formats/document/windows_help/xx_windows_help_extractor.c"
    ]
@@ -11931,8 +11942,10 @@
     "src/formats/archive/sevenzip_backend/xx_sevenzip_backend.c",
     "src/formats/archive/sevenzip_engine/xx_sevenzip_engine.c",
     "src/formats/executable/pe/xx_pe.c",
+    "src/algo/ucl/xx_ucl.c",
     "src/formats/executable/upx_engine/xx_upx_engine.c",
-    "src/formats/executable/upx_engine/xx_upx_engine_extractor.c"
+    "src/formats/executable/upx_engine/xx_upx_engine_extractor.c",
+    "src/formats/executable/upx_engine/xx_upx_native.c"
    ]
   },
   "adf": {
@@ -12159,7 +12172,7 @@
    "label": "CISO",
    "directory": "filesystem/ciso",
    "own_component": false,
-   "sort": false,
+   "sort": true,
    "codepages": false,
    "codecs": [
     "adler32",
@@ -12210,7 +12223,7 @@
    "label": "CISO v2",
    "directory": "filesystem/ciso2",
    "own_component": false,
-   "sort": false,
+   "sort": true,
    "codepages": false,
    "codecs": [
     "adler32",
@@ -12262,7 +12275,7 @@
    "label": "cloop / geom_uzip",
    "directory": "filesystem/cloop",
    "own_component": false,
-   "sort": false,
+   "sort": true,
    "codepages": false,
    "codecs": [
     "adler32",
@@ -12483,7 +12496,7 @@
    "label": "DAX compressed ISO",
    "directory": "filesystem/dax",
    "own_component": false,
-   "sort": false,
+   "sort": true,
    "codepages": false,
    "codecs": [
     "adler32",
@@ -12627,7 +12640,7 @@
    "label": "DiskJuggler",
    "directory": "filesystem/diskjuggler",
    "own_component": false,
-   "sort": false,
+   "sort": true,
    "codepages": false,
    "codecs": [
     "adler32",
@@ -13098,7 +13111,7 @@
    "label": "LOFI",
    "directory": "filesystem/lofi",
    "own_component": false,
-   "sort": false,
+   "sort": true,
    "codepages": false,
    "codecs": [
     "adler32",
@@ -13959,7 +13972,7 @@
    "label": "ZISO",
    "directory": "filesystem/ziso",
    "own_component": false,
-   "sort": false,
+   "sort": true,
    "codepages": false,
    "codecs": [
     "adler32",
@@ -19804,12 +19817,24 @@
    "sort": false,
    "codepages": false,
    "codecs": [
+    "crc",
     "dcl"
    ],
    "formats": [
     "installer/qip2"
    ],
    "sources": [
+    "src/algo/crc/platforms/xx_crc32_arm.c",
+    "src/algo/crc/platforms/xx_crc32_arm_pmull.c",
+    "src/algo/crc/platforms/xx_crc32c_sse42.c",
+    "src/algo/crc/platforms/xx_crc64_avx2.c",
+    "src/algo/crc/platforms/xx_crc64_sse2.c",
+    "src/algo/crc/platforms/xx_crc64_vpclmul.c",
+    "src/algo/crc/xx_crc.c",
+    "src/algo/crc/xx_crc16.c",
+    "src/algo/crc/xx_crc32.c",
+    "src/algo/crc/xx_crc64.c",
+    "src/algo/crc/xx_crc8.c",
     "src/algo/dcl/xx_dcl.c",
     "src/formats/installer/qip2/xx_qip2.c",
     "src/formats/installer/qip2/xx_qip2_extractor.c"

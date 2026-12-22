@@ -13,6 +13,7 @@
 #include "../../common/xx_format_options.h"
 
 #include "xxfclib/algo/store/xx_store.h"
+#include "xxfclib/codepages/xx_codepage_names.h"
 #include "xxfclib/io/xx_io.h"
 #include "xxfclib/memory/xx_memory.h"
 #include "xxfclib/strings/xx_string.h"
@@ -189,6 +190,21 @@ static void tar_nextstep_stream_free(void *pointer)
     xx_mem_free(pointer);
 }
 
+/* As in a TAR, nothing says how the names are encoded. */
+static bool tar_nextstep_names_to_utf8(tar_nextstep_private *private_state)
+{
+    char ***names;
+    size_t index;
+    bool result;
+    if (private_state->count > SIZE_MAX / sizeof(*names)) return false;
+    names = (char ***)xx_mem_alloc(private_state->count * sizeof(*names));
+    if (!names) return false;
+    for (index = 0U; index < private_state->count; ++index) names[index] = &private_state->members[index].name;
+    result = xx_codepage_names_to_utf8(names, private_state->count);
+    xx_mem_free(names);
+    return result;
+}
+
 /* A NextStep archive is identified only by the shifted checksum.  The first
  * header must verify.  Once at least one valid header was read, malformed
  * trailing data ends the archive just as historical tools do. */
@@ -297,7 +313,7 @@ static bool tar_nextstep_parse(Abstractformat *format, tar_nextstep_private **re
             goto fail;
         }
     }
-    if (private_state->count == 0U) goto fail;
+    if (private_state->count == 0U || !tar_nextstep_names_to_utf8(private_state)) goto fail;
     *result = private_state;
     return true;
 fail:
@@ -358,7 +374,7 @@ static char *tar_nextstep_safe_output_name(const char *source, bool directory)
     for (;;) {
         if (source[0] == '/' || source[0] == '\\') {
             ++source;
-        } else if (((source[0] >= 'A' && source[0] <= 'Z') || (source[0] >= 'a' && source[0] <= 'z')) && source[1] == ':') {
+        } else if (!xx_io_extract_names_mapped() && ((source[0] >= 'A' && source[0] <= 'Z') || (source[0] >= 'a' && source[0] <= 'z')) && source[1] == ':') {
             source += 2;
         } else {
             break;
@@ -375,7 +391,8 @@ static char *tar_nextstep_safe_output_name(const char *source, bool directory)
         unsigned char value = (unsigned char)source[index];
         size_t size;
         if (index != length && value != '/' && value != '\\') {
-            if (value < 0x20U || value == 0x7fU || value == ':' || value == '<' || value == '>' || value == '"' || value == '|' || value == '?' || value == '*') {
+            if (value == 0x7fU || (!xx_io_extract_names_mapped() && (value < 0x20U || value == ':' || value == '<' || value == '>' || value == '"' || value == '|' ||
+                                                                     value == '?' || value == '*'))) {
                 xx_mem_free(result);
                 return NULL;
             }

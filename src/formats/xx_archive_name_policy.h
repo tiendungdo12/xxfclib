@@ -10,6 +10,7 @@
 
 #include "xxfclib/rt/xx_rt.h"
 #include "xxfclib/strings/xx_string.h"
+#include "xxfclib/io/xx_io.h"
 
 typedef enum xx_archive_name_policy {
     XX_NAME_LEGACY_SLASH_PARENT,
@@ -40,7 +41,7 @@ static inline bool xx_archive_name_policy_ok(const char *name, xx_archive_name_p
         const char *cursor = path;
 
         if (!path || !path[0] || path[0] == '/') return false;
-        if (path[1] == ':') return false;
+        if (!xx_io_extract_names_mapped() && path[1] == ':') return false;
         while (*cursor) {
             const char *end = cursor;
             size_t length;
@@ -55,11 +56,11 @@ static inline bool xx_archive_name_policy_ok(const char *name, xx_archive_name_p
     case XX_NAME_LEGACY_COMPONENTS: {
         const char *segment;
         const char *at;
-        if (!name || !name[0] || name[0] == '/' || name[0] == '\\' || name[1] == ':') return false;
+        if (!name || !name[0] || name[0] == '/' || name[0] == '\\' || (!xx_io_extract_names_mapped() && name[1] == ':')) return false;
         segment = name;
         for (at = name;; ++at) {
             unsigned char c = (unsigned char)*at;
-            if (c == ':' || c == '<' || c == '>' || c == '"' || c == '|' || c == '?' || c == '*' || (c != 0U && c < 0x20U)) return false;
+            if (!xx_io_extract_names_mapped() && (c == ':' || c == '<' || c == '>' || c == '"' || c == '|' || c == '?' || c == '*' || (c != 0U && c < 0x20U))) return false;
             if (c == '/' || c == '\\' || c == 0U) {
                 size_t length = (size_t)(at - segment);
                 if (length == 0U || (length == 1U && segment[0] == '.') || (length == 2U && segment[0] == '.' && segment[1] == '.')) return false;
@@ -78,11 +79,18 @@ static inline bool xx_archive_name_policy_ok(const char *name, xx_archive_name_p
             size_t i;
             while (*end && *end != '/' && *end != '\\') {
                 unsigned char c = (unsigned char)*end;
-                if (c < 32U || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|') return false;
+                if (c == 0 || (!xx_io_extract_names_mapped() && (c < 32U || c == ':' || c == '*' || c == '?' || c == '"' || c == '<' || c == '>' || c == '|'))) return false;
                 ++end;
             }
             len = (size_t)(end - at);
-            if (!len || (len == 1U && at[0] == '.') || (len == 2U && at[0] == '.' && at[1] == '.') || at[len - 1U] == '.' || at[len - 1U] == ' ') return false;
+            if (!len || (len == 1U && at[0] == '.') || (len == 2U && at[0] == '.' && at[1] == '.')) return false;
+            /* When names are mapped (xx_io_extract_map_names), the io layer stores a
+             * trailing dot or space and a device name as the Qt XFileUnpacker does. */
+            if (xx_io_extract_names_mapped()) {
+                at = *end ? end + 1 : end;
+                continue;
+            }
+            if (at[len - 1U] == '.' || at[len - 1U] == ' ') return false;
             for (i = 0; i < len && i < 4U && at[i] != '.'; ++i) {
                 char c = at[i];
                 stem[i] = (c >= 'a' && c <= 'z') ? (char)(c - 'a' + 'A') : c;
@@ -106,6 +114,9 @@ static inline bool xx_archive_reserved_component_legacy(const char *segment, siz
     static const char *const devices[] = {"CON", "PRN", "AUX", "NUL", "CLOCK$", "CONIN$", "CONOUT$"};
     char stem[8];
     size_t stem_length = 0U, index;
+    /* When names are mapped (xx_io_extract_map_names), the io layer writes '_'
+     * before a device name, as the Qt XFileUnpacker does. */
+    if (xx_io_extract_names_mapped()) return false;
     while (stem_length < length && segment[stem_length] != '.') ++stem_length;
     while (stem_length != 0U && segment[stem_length - 1U] == ' ') --stem_length;
     if (stem_length < 3U || stem_length > sizeof(stem) - 1U) return false;

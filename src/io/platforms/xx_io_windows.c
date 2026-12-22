@@ -153,12 +153,140 @@ static wchar_t *xx_win_copy_path(const wchar_t *path, size_t length, wchar_t *st
     return result;
 }
 
+/* A character that no name on Windows can hold. */
+static bool xx_win_forbidden_char(wchar_t c)
+{
+    return c < 0x20 || c == L'<' || c == L'>' || c == L':' || c == L'"' || c == L'|' || c == L'?' || c == L'*';
+}
+
+static bool xx_win_is_separator(wchar_t c)
+{
+    return c == L'\\' || c == L'/';
+}
+
+/* A name that Windows takes for a device (CON, nul.txt, "com1 .log"): the
+ * part before the first dot, without trailing spaces, as the Qt
+ * XFileUnpacker (XBinary::fixFileName) judges it. */
+static bool xx_win_segment_reserved(const wchar_t *segment, size_t length)
+{
+    size_t base = 0U;
+    while (base < length && segment[base] != L'.') ++base;
+    while (base && segment[base - 1U] == L' ') --base;
+    return base && xx_io_platform_wsegment_is_reserved(segment, base);
+}
+
+/* Whether one name of a path is not stored as it reads: it holds a character
+ * no name can hold, ends in a dot or a space, or names a device. "." and ".."
+ * are left to the callers, which refuse an escape. */
+static bool xx_win_segment_mapped(const wchar_t *segment, size_t length)
+{
+    size_t i;
+    if (!length || (length == 1U && segment[0] == L'.') || (length == 2U && segment[0] == L'.' && segment[1] == L'.')) return false;
+    for (i = 0U; i < length; ++i)
+        if (xx_win_forbidden_char(segment[i])) return true;
+    return segment[length - 1U] == L'.' || segment[length - 1U] == L' ' || xx_win_segment_reserved(segment, length);
+}
+
+/* Writes the name as Windows can store it, as the Qt XFileUnpacker does: '_'
+ * for a forbidden character, trailing dots and spaces dropped ("_" if nothing
+ * is left), and '_' before a device name. Returns the characters written: at
+ * most length + 1. */
+static size_t xx_win_map_segment(const wchar_t *segment, size_t length, wchar_t *out)
+{
+    size_t n = length, i;
+    if (!xx_win_segment_mapped(segment, length)) {
+        for (i = 0U; i < length; ++i) out[i] = segment[i];
+        return length;
+    }
+    while (n && (segment[n - 1U] == L'.' || segment[n - 1U] == L' ')) --n;
+    if (!n) {
+        out[0] = L'_';
+        return 1U;
+    }
+    i = 0U;
+    if (xx_win_segment_reserved(segment, n)) out[i++] = L'_';
+    for (length = 0U; length < n; ++length) out[i++] = xx_win_forbidden_char(segment[length]) ? L'_' : segment[length];
+    return i;
+}
+
+/* Whether a name from at on needs mapping. */
+static bool xx_win_path_mapped(const wchar_t *path, size_t at)
+{
+    size_t part = at;
+    for (;; ++at) {
+        if (!path[at] || xx_win_is_separator(path[at])) {
+            if (xx_win_segment_mapped(path + part, at - part)) return true;
+            if (!path[at]) return false;
+            part = at + 1U;
+        }
+    }
+}
+
+/* The root is compared as the reader was given it: a reader appends the
+ * member's name to it. A path that does not start with it is not a member's.
+ * Below it, every name is mapped as xx_win_map_segment says. */
+bool xx_io_extract_map_path(const wchar_t *path, wchar_t **mapped)
+{
+    const char *root;
+    wchar_t stack[MAX_PATH];
+    wchar_t *text;
+    size_t start = 0U, at, length, out, part, segments = 0U;
+    unsigned int attempt;
+    bool below = false;
+    *mapped = NULL;
+    if (!path || !path[0] || !path[1] || !xx_io_extract_names_mapped() || (root = xx_io_extract_root()) == NULL) return true;
+    /* The ':' of a drive is no reason to look further. */
+    if (!xx_win_path_mapped(path, path[1] == L':' ? 2U : 0U)) return true;
+    /* The callers read a path as UTF-8 and then as ANSI, so the root too. */
+    for (attempt = 0U; attempt < 2U && !below; ++attempt) {
+        text = attempt ? xx_win_codepage_path(root, CP_ACP, 0, stack, MAX_PATH) : xx_win_utf8_path(root, stack, MAX_PATH);
+        if (!text) {
+            if (attempt) return false;
+            continue;
+        }
+        for (start = 0U; text[start] && (path[start] == text[start] || (xx_win_is_separator(path[start]) && xx_win_is_separator(text[start]))); ++start) {
+        }
+        below = start && !text[start] && (xx_win_is_separator(text[start - 1U]) || xx_win_is_separator(path[start]));
+        xx_win_free_path(text, stack);
+    }
+    if (!below || !xx_win_path_mapped(path, start)) return true;
+    for (length = start; path[length]; ++length)
+        if (xx_win_is_separator(path[length])) ++segments;
+    if (length >= XX_WIN_PATH_LIMIT) return true; /* too long for any call here */
+    *mapped = (wchar_t *)HeapAlloc(GetProcessHeap(), 0, (length + segments + 2U) * sizeof(wchar_t));
+    if (!*mapped) return false;
+    for (out = 0U; out < start; ++out) (*mapped)[out] = path[out];
+    for (part = at = start;; ++at) {
+        if (!path[at] || xx_win_is_separator(path[at])) {
+            out += xx_win_map_segment(path + part, at - part, *mapped + out);
+            if (!path[at]) break;
+            (*mapped)[out++] = path[at];
+            part = at + 1U;
+        }
+    }
+    (*mapped)[out] = 0;
+    return true;
+}
+
+static wchar_t *xx_win_plain_api_path(const wchar_t *path, wchar_t *stack, size_t stack_count, bool absolute);
+
+/* The path a Win32 call gets for path: a member's name as Windows can store
+ * it (xx_io_extract_map_names), then xx_win_plain_api_path. */
+static wchar_t *xx_win_api_path(const wchar_t *path, wchar_t *stack, size_t stack_count, bool absolute)
+{
+    wchar_t *mapped, *result;
+    if (!xx_io_extract_map_path(path, &mapped)) return NULL;
+    result = xx_win_plain_api_path(mapped ? mapped : path, stack, stack_count, absolute);
+    if (mapped) HeapFree(GetProcessHeap(), 0, mapped);
+    return result;
+}
+
 /* Extended paths must be absolute and use backslashes.  Resolve ordinary
  * relative paths before adding the prefix, without requiring a registry or
  * application-manifest change.  Short file API paths retain their previous
  * Win32 interpretation; directory walks request the absolute form so every
  * ancestor can be checked.  Existing extended/device namespaces are retained. */
-static wchar_t *xx_win_api_path(const wchar_t *path, wchar_t *stack, size_t stack_count, bool absolute)
+static wchar_t *xx_win_plain_api_path(const wchar_t *path, wchar_t *stack, size_t stack_count, bool absolute)
 {
     size_t length = 0U, prefix, skip, i;
     DWORD needed, full_length;
