@@ -5,5 +5,6 @@ include("${CMAKE_CURRENT_LIST_DIR}/../xxfclib_family_console.cmake")
 xxfclib_add_family_console(lpaq8
     FORMATS LPAQ8
     SOURCES
+        src/algo/lpaq/xx_lpaq.c
         src/formats/archive/lpaq8/xx_lpaq8.c
         src/formats/archive/lpaq8/xx_lpaq8_extractor.c)

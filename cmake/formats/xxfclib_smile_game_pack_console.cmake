@@ -11,6 +11,8 @@ xxfclib_add_family_console(smile_game_pack
         src/algo/adler32/platforms/xx_adler32_neon.c
         src/algo/adler32/platforms/xx_adler32_sse2.c
         src/algo/adler32/xx_adler32.c
+        src/algo/aes/platforms/xx_aes_arm_crypto.c
+        src/algo/aes/xx_aes.c
         src/algo/crc/platforms/xx_crc32_arm.c
         src/algo/crc/platforms/xx_crc32_arm_pmull.c
         src/algo/crc/platforms/xx_crc32c_sse42.c

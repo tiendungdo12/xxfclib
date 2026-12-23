@@ -14,6 +14,7 @@
     defined(XFU_SUPPORT_FORMAT_AIXBFF) || \
     defined(XFU_SUPPORT_FORMAT_ALCHEMY_MINDWORKS) || \
     defined(XFU_SUPPORT_FORMAT_ALDUS) || \
+    defined(XFU_SUPPORT_FORMAT_ALPHASKIN_ASZ) || \
     defined(XFU_SUPPORT_FORMAT_ALZ) || \
     defined(XFU_SUPPORT_FORMAT_AMIGALZX) || \
     defined(XFU_SUPPORT_FORMAT_AMIGA_EXT_ADF) || \
@@ -40,11 +41,6 @@
     defined(XFU_SUPPORT_FORMAT_ARTIPACK) || \
     defined(XFU_SUPPORT_FORMAT_ARX) || \
     defined(XFU_SUPPORT_FORMAT_ASAR) || \
-    defined(XFU_SUPPORT_FORMAT_XDF_EBT) || \
-    defined(XFU_SUPPORT_FORMAT_NINTENDO_XCI) || \
-    defined(XFU_SUPPORT_FORMAT_SONY_PS3_PUP) || \
-    defined(XFU_SUPPORT_FORMAT_SONY_PS4_PKG) || \
-    defined(XFU_SUPPORT_FORMAT_BAT_TO_EXE) || \
     defined(XFU_SUPPORT_FORMAT_ASCEND) || \
     defined(XFU_SUPPORT_FORMAT_ASCENDBACKUP) || \
     defined(XFU_SUPPORT_FORMAT_ASD) || \
@@ -55,6 +51,7 @@
     defined(XFU_SUPPORT_FORMAT_BAGF) || \
     defined(XFU_SUPPORT_FORMAT_BASE64) || \
     defined(XFU_SUPPORT_FORMAT_BATTLEISLE) || \
+    defined(XFU_SUPPORT_FORMAT_BAT_TO_EXE) || \
     defined(XFU_SUPPORT_FORMAT_BCM) || \
     defined(XFU_SUPPORT_FORMAT_BCW) || \
     defined(XFU_SUPPORT_FORMAT_BEATTHEHOUSE) || \
@@ -106,6 +103,7 @@
     defined(XFU_SUPPORT_FORMAT_CHM) || \
     defined(XFU_SUPPORT_FORMAT_CHROMIUM_MINI_INSTALLER) || \
     defined(XFU_SUPPORT_FORMAT_CHROMIUM_PAK) || \
+    defined(XFU_SUPPORT_FORMAT_CISCO_SGZ) || \
     defined(XFU_SUPPORT_FORMAT_CISO) || \
     defined(XFU_SUPPORT_FORMAT_CISO2) || \
     defined(XFU_SUPPORT_FORMAT_CLAYLZ) || \
@@ -172,6 +170,7 @@
     defined(XFU_SUPPORT_FORMAT_EA) || \
     defined(XFU_SUPPORT_FORMAT_EALIB) || \
     defined(XFU_SUPPORT_FORMAT_EAREFPACK) || \
+    defined(XFU_SUPPORT_FORMAT_EBT) || \
     defined(XFU_SUPPORT_FORMAT_ECM) || \
     defined(XFU_SUPPORT_FORMAT_ECMPACKED) || \
     defined(XFU_SUPPORT_FORMAT_EDC) || \
@@ -227,6 +226,7 @@
     defined(XFU_SUPPORT_FORMAT_GRASP) || \
     defined(XFU_SUPPORT_FORMAT_GST) || \
     defined(XFU_SUPPORT_FORMAT_GTA_IMG) || \
+    defined(XFU_SUPPORT_FORMAT_GTA_IMG_V1) || \
     defined(XFU_SUPPORT_FORMAT_GTU) || \
     defined(XFU_SUPPORT_FORMAT_GXL) || \
     defined(XFU_SUPPORT_FORMAT_GZ) || \
@@ -365,6 +365,7 @@
     defined(XFU_SUPPORT_FORMAT_NETWAREPACKED) || \
     defined(XFU_SUPPORT_FORMAT_NEXTSTEP_DISKIMAGE) || \
     defined(XFU_SUPPORT_FORMAT_NID) || \
+    defined(XFU_SUPPORT_FORMAT_NINTENDO_XCI) || \
     defined(XFU_SUPPORT_FORMAT_NIX_NAR) || \
     defined(XFU_SUPPORT_FORMAT_NODE_PKG) || \
     defined(XFU_SUPPORT_FORMAT_NOTETAB) || \
@@ -378,6 +379,7 @@
     defined(XFU_SUPPORT_FORMAT_NVP) || \
     defined(XFU_SUPPORT_FORMAT_OBERON) || \
     defined(XFU_SUPPORT_FORMAT_OMAHA_META_INSTALLER) || \
+    defined(XFU_SUPPORT_FORMAT_ONESTORE) || \
     defined(XFU_SUPPORT_FORMAT_OPC) || \
     defined(XFU_SUPPORT_FORMAT_ORACLE_SQUEEZE) || \
     defined(XFU_SUPPORT_FORMAT_OSL2000) || \
@@ -547,6 +549,7 @@
     defined(XFU_SUPPORT_FORMAT_SHAR) || \
     defined(XFU_SUPPORT_FORMAT_SHRINKWRAP) || \
     defined(XFU_SUPPORT_FORMAT_SILMARILSFT) || \
+    defined(XFU_SUPPORT_FORMAT_SIMH_TAP) || \
     defined(XFU_SUPPORT_FORMAT_SINNER) || \
     defined(XFU_SUPPORT_FORMAT_SIS) || \
     defined(XFU_SUPPORT_FORMAT_SKF) || \
@@ -562,6 +565,8 @@
     defined(XFU_SUPPORT_FORMAT_SOLARISPKG_ZIP) || \
     defined(XFU_SUPPORT_FORMAT_SOLITAIRE_DELUXE) || \
     defined(XFU_SUPPORT_FORMAT_SONY_IMAGE) || \
+    defined(XFU_SUPPORT_FORMAT_SONY_PS3_PUP) || \
+    defined(XFU_SUPPORT_FORMAT_SONY_PS4_PKG) || \
     defined(XFU_SUPPORT_FORMAT_SONY_PSARC) || \
     defined(XFU_SUPPORT_FORMAT_SOS) || \
     defined(XFU_SUPPORT_FORMAT_SPIS) || \
@@ -596,6 +601,7 @@
     defined(XFU_SUPPORT_FORMAT_SWAG) || \
     defined(XFU_SUPPORT_FORMAT_SWAGPACKET) || \
     defined(XFU_SUPPORT_FORMAT_SWF) || \
+    defined(XFU_SUPPORT_FORMAT_SYGIC_PAK) || \
     defined(XFU_SUPPORT_FORMAT_T64) || \
     defined(XFU_SUPPORT_FORMAT_TAR) || \
     defined(XFU_SUPPORT_FORMAT_TARMA_INSTALLER) || \
@@ -609,6 +615,7 @@
     defined(XFU_SUPPORT_FORMAT_TGCF) || \
     defined(XFU_SUPPORT_FORMAT_THEBAT_MSB) || \
     defined(XFU_SUPPORT_FORMAT_TI99ARC) || \
+    defined(XFU_SUPPORT_FORMAT_TINSTALL) || \
     defined(XFU_SUPPORT_FORMAT_TITAN_QUEST) || \
     defined(XFU_SUPPORT_FORMAT_TIVOLI) || \
     defined(XFU_SUPPORT_FORMAT_TNEF) || \
@@ -662,6 +669,7 @@
     defined(XFU_SUPPORT_FORMAT_WPK) || \
     defined(XFU_SUPPORT_FORMAT_WRZL) || \
     defined(XFU_SUPPORT_FORMAT_XAR) || \
+    defined(XFU_SUPPORT_FORMAT_XDF_EBT) || \
     defined(XFU_SUPPORT_FORMAT_XEDITPACK) || \
     defined(XFU_SUPPORT_FORMAT_XLAS) || \
     defined(XFU_SUPPORT_FORMAT_XORARCHIVE) || \

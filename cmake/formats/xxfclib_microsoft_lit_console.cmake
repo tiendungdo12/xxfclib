@@ -5,5 +5,6 @@ include("${CMAKE_CURRENT_LIST_DIR}/../xxfclib_family_console.cmake")
 xxfclib_add_family_console(microsoft_lit
     FORMATS MICROSOFT_LIT
     SOURCES
+        src/algo/lzx/xx_lzx.c
         src/formats/document/microsoft_lit/xx_microsoft_lit.c
         src/formats/document/microsoft_lit/xx_microsoft_lit_extractor.c)
