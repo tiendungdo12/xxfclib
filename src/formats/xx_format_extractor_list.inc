@@ -959,6 +959,21 @@ extern xx_format_extractor xx_cisco_sgz_extractor;
 extern xx_format_extractor xx_sygic_pak_extractor;
 extern xx_format_extractor xx_simh_tap_extractor;
 extern xx_format_extractor xx_tinstall_extractor;
+extern xx_format_extractor xx_angelica_extractor;
+extern xx_format_extractor xx_installshield_java_extractor;
+extern xx_format_extractor xx_instyler_sfx_extractor;
+extern xx_format_extractor xx_setup_specialist_extractor;
+extern xx_format_extractor xx_mioplanet_extractor;
+extern xx_format_extractor xx_sax_setup_extractor;
+extern xx_format_extractor xx_chilkat_sfx_extractor;
+extern xx_format_extractor xx_stardust_sfx_extractor;
+extern xx_format_extractor xx_fxc_extractor;
+extern xx_format_extractor xx_mikrotik_npk_extractor;
+extern xx_format_extractor xx_readimg_extractor;
+extern xx_format_extractor xx_netzip_uleb_extractor;
+extern xx_format_extractor xx_rnsetup_extractor;
+extern xx_format_extractor xx_nyf_extractor;
+extern xx_format_extractor xx_sky_dnr_extractor;
 extern xx_format_extractor xx_ascend_extractor;
 extern xx_format_extractor xx_ascendbackup_extractor;
 extern xx_format_extractor xx_ash0_extractor;
@@ -2444,6 +2459,21 @@ static const struct {
     { XX_FILE_TYPE_SYGIC_PAK, &xx_sygic_pak_extractor },
     { XX_FILE_TYPE_SIMH_TAP, &xx_simh_tap_extractor },
     { XX_FILE_TYPE_TINSTALL, &xx_tinstall_extractor },
+    { XX_FILE_TYPE_ANGELICA, &xx_angelica_extractor },
+    { XX_FILE_TYPE_INSTALLSHIELD_JAVA, &xx_installshield_java_extractor },
+    { XX_FILE_TYPE_INSTYLER_SFX, &xx_instyler_sfx_extractor },
+    { XX_FILE_TYPE_SETUP_SPECIALIST, &xx_setup_specialist_extractor },
+    { XX_FILE_TYPE_MIOPLANET, &xx_mioplanet_extractor },
+    { XX_FILE_TYPE_SAX_SETUP, &xx_sax_setup_extractor },
+    { XX_FILE_TYPE_CHILKAT_SFX, &xx_chilkat_sfx_extractor },
+    { XX_FILE_TYPE_STARDUST_SFX, &xx_stardust_sfx_extractor },
+    { XX_FILE_TYPE_FXC, &xx_fxc_extractor },
+    { XX_FILE_TYPE_MIKROTIK_NPK, &xx_mikrotik_npk_extractor },
+    { XX_FILE_TYPE_READIMG, &xx_readimg_extractor },
+    { XX_FILE_TYPE_NETZIP_ULEB, &xx_netzip_uleb_extractor },
+    { XX_FILE_TYPE_RNSETUP, &xx_rnsetup_extractor },
+    { XX_FILE_TYPE_NYF, &xx_nyf_extractor },
+    { XX_FILE_TYPE_SKY_DNR, &xx_sky_dnr_extractor },
     { XX_FILE_TYPE_ASCEND, &xx_ascend_extractor },
     { XX_FILE_TYPE_ASCENDBACKUP, &xx_ascendbackup_extractor },
     { XX_FILE_TYPE_ASH0, &xx_ash0_extractor },
