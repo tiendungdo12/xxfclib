@@ -79,6 +79,7 @@ struct DieEngine {
     const char *file_name; /* Borrowed scan-option/source name. */
     xx_pe_inspection pe;
     int bHasPE;
+    int nPEFormatError; /* PEFormatError, found on first use; 0 = not checked */
     xx_dotnet_inspection dotnet;
     int bHasDotNet;
     xx_jpeg jpeg;
@@ -109,6 +110,9 @@ struct DieEngine {
      * It belongs to the image, not to its memory map, which is why it is
      * here rather than in xx_memory_map. */
     int nBits;
+    /* Rules walk the same code around the entry point one after another, and
+     * ask for the text and the next address of each instruction in turn. */
+    struct DieDisasmEntry *pDisasmCache;
     int bIsCliAssembly; /* a .NET PE — bind DOTNET, run PE/DOTNET scripts */
     xx_memory_map *pMap;
     /* How xx_data_signature_match resolves addresses and what it does with a
@@ -118,6 +122,7 @@ struct DieEngine {
 
     JSCtx *pJs;
     const die_engine_debug_config *pDebug; /* Borrowed for the synchronous debug pass. */
+    int bTrace; /* CDIE_TRACE is set */
     cd_i64 nLastLogTime;
 
     BLRecord *pBlackList;

@@ -917,10 +917,13 @@ int xx_dotnet_inspect_parse(xx_dotnet_inspection *state, xx_dotnet *reader, xx_p
     /* Use the base parser explicitly; derived validation calls this routine
      * after PE base information is available. */
     if (!reader->pe.format.base_info_handled && !xx_pe_handle_base_info(&reader->pe.format, pd)) goto failed;
+    /* parse_net() refuses these; spare most files the imports and resources. */
+    if (reader->pe.format.base_info_handled && reader->pe.data_directory_size[XX_DOTNET_INSPECT_DIR_COMHEADER] < 72) goto failed;
     if (!xx_pe_inspect_parse(&state->pe, &reader->pe, pd)) goto failed;
     input = state->pe.pInput;
     input->pd = pd;
     input->parsing = true;
+    input->window_size = 0;
     if (!parse_net(state)) goto failed;
     state->pe.map.file_type = XX_FILE_TYPE_DOTNET;
     if ((state->cli.nFlags & 0x11U) == 1U) state->pe.map.arch = XX_ARCH_DOTNET;

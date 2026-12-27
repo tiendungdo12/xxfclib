@@ -878,6 +878,7 @@ set(XXFCLIB_PUBLIC_HEADERS
     include/xxfclib/formats/executable/atarist/xx_atarist.h
     include/xxfclib/formats/executable/amigahunk/xx_amigahunk.h
     include/xxfclib/formats/executable/pe/xx_pe_inspect.h
+    include/xxfclib/formats/executable/pe/xx_pe_records.h
     include/xxfclib/formats/executable/pe/xx_pe_unwind_validate.h
     include/xxfclib/formats/executable/dotnet/xx_dotnet.h
     include/xxfclib/formats/executable/dotnet/xx_dotnet_inspect.h
@@ -2093,6 +2094,7 @@ set(XXFCLIB_SOURCES
     src/regex/xx_regex_js_lex.c
     src/regex/xx_regex_js_strings.c
     src/js/xx_js_bytecode.c
+    src/js/xx_js_code.c
     # Detect It Easy signature execution engine, moved here from cdie. The
     # script API binds the JavaScript interpreter above to the scan driver.
     # xx_die_engine_compat.* carries the handful of cdie runtime
@@ -2143,6 +2145,7 @@ set(XXFCLIB_SOURCES
     # display. The two are not interchangeable; see docs.
     src/die_engine/xx_die_engine_xdisasm.c
     src/formats/executable/pe/xx_pe_inspect.c
+    src/formats/executable/pe/xx_pe_records.c
     src/formats/executable/pe/xx_pe_unwind_validate.c
     src/formats/executable/pe/xx_pe_yx.c
     src/formats/executable/pe/xx_pe_yx_authenticode.c
@@ -2286,6 +2289,7 @@ set(XXFCLIB_SOURCES
     src/algo/maskscan/xx_maskscan.c
     src/algo/maskscan/platforms/xx_maskscan_sse2.c
     src/algo/maskscan/platforms/xx_maskscan_avx2.c
+    src/algo/maskscan/platforms/xx_maskscan_neon.c
     src/algo/byteset/xx_byteset.c
     src/algo/byteset/platforms/xx_byteset_sse2.c
     src/algo/byteset/platforms/xx_byteset_avx2.c
@@ -6209,6 +6213,10 @@ if(XXFC_BUILD_TESTS OR XXFC_BUILD_THREAD_TESTS)
     target_link_libraries(test_threads PRIVATE xxfclib::xxfclib)
     add_test(NAME test_threads COMMAND test_threads)
     set_tests_properties(test_threads PROPERTIES TIMEOUT 60)
+    add_executable(test_io_search_cache tests/test_io_search_cache.c)
+    target_link_libraries(test_io_search_cache PRIVATE xxfclib::xxfclib)
+    add_test(NAME test_io_search_cache COMMAND test_io_search_cache)
+    set_tests_properties(test_io_search_cache PROPERTIES TIMEOUT 60)
     add_executable(test_thread_pool tests/test_thread_pool.c)
     target_link_libraries(test_thread_pool PRIVATE xxfclib::xxfclib)
     add_executable(test_parallel tests/test_parallel.c)

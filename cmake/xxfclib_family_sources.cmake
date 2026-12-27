@@ -1840,6 +1840,7 @@ set(XXFCLIB_FAMILY_DIRECTORY_src_algo_lzx
 )
 set(XXFCLIB_FAMILY_DIRECTORY_src_algo_maskscan_platforms
     src/algo/maskscan/platforms/xx_maskscan_avx2.c
+    src/algo/maskscan/platforms/xx_maskscan_neon.c
     src/algo/maskscan/platforms/xx_maskscan_sse2.c
 )
 set(XXFCLIB_FAMILY_DIRECTORY_src_algo_maskscan
@@ -3696,6 +3697,7 @@ set(XXFCLIB_FAMILY_DIRECTORY_src_formats_executable_pe
     src/formats/executable/pe/xx_pe_resources.c
     src/formats/executable/pe/xx_pe_stream_common.c
     src/formats/executable/pe/xx_pe_symbols.c
+    src/formats/executable/pe/xx_pe_records.c
     src/formats/executable/pe/xx_pe_unwind_validate.c
     src/formats/executable/pe/xx_pe_yx.c
     src/formats/executable/pe/xx_pe_yx_authenticode.c

@@ -87,6 +87,7 @@ set(XXFC_DIE_ENGINE_SOURCES
     # Script interpreter
     ${CMAKE_CURRENT_LIST_DIR}/src/js/xx_js_builtins.c
     ${CMAKE_CURRENT_LIST_DIR}/src/js/xx_js_bytecode.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/js/xx_js_code.c
     ${CMAKE_CURRENT_LIST_DIR}/src/js/xx_js_deps.c
     ${CMAKE_CURRENT_LIST_DIR}/src/js/xx_js_engine.c
     ${CMAKE_CURRENT_LIST_DIR}/src/js/xx_js_interp.c
@@ -298,6 +299,7 @@ set(XXFC_DIE_ENGINE_SOURCES
     ${CMAKE_CURRENT_LIST_DIR}/src/algo/maskscan/xx_maskscan.c
     ${CMAKE_CURRENT_LIST_DIR}/src/algo/maskscan/platforms/xx_maskscan_sse2.c
     ${CMAKE_CURRENT_LIST_DIR}/src/algo/maskscan/platforms/xx_maskscan_avx2.c
+    ${CMAKE_CURRENT_LIST_DIR}/src/algo/maskscan/platforms/xx_maskscan_neon.c
     # Extraction widget: curated native readers, without the global catalog.
     ${CMAKE_CURRENT_LIST_DIR}/src/extractor/xx_extractor.c
     ${CMAKE_CURRENT_LIST_DIR}/src/formats/image/bmp/xx_bmp.c

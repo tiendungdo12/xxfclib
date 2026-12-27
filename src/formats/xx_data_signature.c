@@ -38,6 +38,7 @@
 #include "xxfclib/strings/xx_string.h"
 #include "xxfclib/global/xx_global.h"
 #include "../data/platforms/xx_data_platform.h"
+#include "../io/xx_io_buffer.h"
 
 #if (defined(_MSC_VER) && (defined(_M_IX86) || defined(_M_X64))) || ((defined(__GNUC__) || defined(__clang__)) && (defined(__i386__) || defined(__x86_64__)))
 #define SIG_ANY_SSE2 1
@@ -817,92 +818,73 @@ static int sig_hex_value(char c)
     return -1;
 }
 
+/* Scripts hand over the same few forms thousands of times per file, so this
+ * writes to one block of the largest possible size: a quoted character takes
+ * two digits, anything else at most one character. */
 char *xx_data_sig_normalize(const char *text)
 {
-    static const char *digits = "0123456789abcdef";
-    xx_buf_t buf;
-    size_t size = text ? xx_rt_strlen(text) : 0U;
+    static const char digits[] = "0123456789abcdef";
+    size_t size = 0U;
+    size_t quotes = 0U;
     size_t i;
-    bool has_quote = false;
     bool inside = false;
+    char *result;
+    char *p;
 
-    xx_buf_init(&buf);
-
-    for (i = 0U; i < size; ++i) {
-        if (text[i] == '\'') {
-            has_quote = true;
-            break;
-        }
-    }
+    for (; text && text[size]; ++size) quotes += text[size] == '\'';
+    if (size > (SIZE_MAX - 1U) / 2U) return NULL;
+    p = result = (char *)xx_mem_alloc((quotes ? size * 2U : size) + 1U);
+    if (!result) return NULL;
 
     for (i = 0U; i < size; ++i) {
         char c = text[i];
 
-        if (has_quote && c == '\'') {
+        if (c == '\'') {
             inside = !inside;
         } else if (inside) {
-            uint8_t value = (uint8_t)c;
-            xx_buf_append_char(&buf, digits[value >> 4]);
-            xx_buf_append_char(&buf, digits[value & 0x0f]);
+            *p++ = digits[(uint8_t)c >> 4];
+            *p++ = digits[(uint8_t)c & 0x0f];
         } else if (c != ' ') {
-            if (c == '?') {
-                xx_buf_append_char(&buf, '.');
-            } else if (c >= 'A' && c <= 'Z') {
-                xx_buf_append_char(&buf, (char)(c - 'A' + 'a'));
-            } else {
-                xx_buf_append_char(&buf, c);
-            }
+            *p++ = c == '?' ? '.' : (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
         }
     }
-
-    if (!xx_buf_ok(&buf)) {
-        xx_buf_free(&buf);
-        return NULL;
-    }
-    return xx_buf_detach(&buf, NULL);
+    *p = '\0';
+    return result;
 }
 
-/* Appends one zeroed record. Returns NULL when it could not grow. */
+/* Appends one zeroed record. Returns NULL when it could not grow. The room
+ * is four records, then each power of two. */
 static xx_data_sig_record *sig_add(xx_data_signature *signature)
 {
-    xx_data_sig_record *records;
     size_t count = (size_t)signature->count;
 
-    records = (xx_data_sig_record *)xx_mem_realloc((void *)signature->records, (count + 1U) * sizeof(*records));
-    if (!records) return NULL;
-
-    signature->records = records;
-    xx_mem_zero(&records[count], sizeof(records[count]));
-    signature->count = (int)count + 1;
-    return &records[count];
+    if (!count || (count >= 4U && !(count & (count - 1U)))) {
+        xx_data_sig_record *records = (xx_data_sig_record *)xx_mem_realloc((void *)signature->records, (count ? count * 2U : 4U) * sizeof(*records));
+        if (!records) return NULL;
+        signature->records = records;
+    }
+    {
+        xx_data_sig_record *record = (xx_data_sig_record *)&signature->records[count];
+        static const xx_data_sig_record empty;
+        *record = empty;
+        signature->count = (int)count + 1;
+        return record;
+    }
 }
 
 /* Reads the run of hex digits at `start` into one BYTES record. Returns the
  * number of characters consumed; 0 when there were none. */
 static int sig_bytes(xx_data_signature *signature, const char *text, int start, bool *ok)
 {
+    const char *digits = text + start;
     int count = 0;
-    int size = (int)xx_rt_strlen(text);
-    int i;
-    xx_buf_t buf;
+    char c;
 
-    xx_buf_init(&buf);
+    while (sig_hex_value(digits[count]) >= 0) ++count;
+    c = digits[count];
+    if (c && c != '.' && c != '$' && c != '#' && c != '*' && c != '!' && c != '_' && c != '%' && c != '+') *ok = false;
 
-    for (i = start; i < size; ++i) {
-        char c = text[i];
-
-        if (sig_hex_value(c) >= 0) {
-            ++count;
-            xx_buf_append_char(&buf, c);
-        } else if (c == '.' || c == '$' || c == '#' || c == '*' || c == '!' || c == '_' || c == '%' || c == '+') {
-            break;
-        } else {
-            *ok = false;
-            break;
-        }
-    }
-
-    if (count && xx_buf_ok(&buf)) {
+    if (count) {
         xx_data_sig_record *record = sig_add(signature);
         int bytes = count / 2;
         uint8_t *data;
@@ -910,30 +892,24 @@ static int sig_bytes(xx_data_signature *signature, const char *text, int start, 
 
         if (!record) {
             *ok = false;
-            xx_buf_free(&buf);
             return count;
         }
 
         data = (uint8_t *)xx_mem_alloc((size_t)(bytes ? bytes : 1));
         if (!data) {
             *ok = false;
-            xx_buf_free(&buf);
             return count;
         }
 
         for (j = 0; j < bytes; ++j) {
-            data[j] = (uint8_t)((sig_hex_value(buf.data[j * 2]) << 4) | sig_hex_value(buf.data[j * 2 + 1]));
+            data[j] = (uint8_t)((sig_hex_value(digits[j * 2]) << 4) | sig_hex_value(digits[j * 2 + 1]));
         }
 
         record->kind = XX_DATA_SIG_BYTES;
         record->data = data;
         record->data_size = bytes;
         record->window = bytes;
-    } else if (count) {
-        *ok = false;
     }
-
-    xx_buf_free(&buf);
     return count;
 }
 
@@ -941,13 +917,8 @@ static int sig_bytes(xx_data_signature *signature, const char *text, int start, 
 static int sig_run(const char *text, int start, char c)
 {
     int count = 0;
-    int size = (int)xx_rt_strlen(text);
-    int i;
 
-    for (i = start; i < size; ++i) {
-        if (text[i] != c) break;
-        ++count;
-    }
+    while (text[start + count] == c) ++count;
     return count;
 }
 
@@ -955,13 +926,8 @@ static int sig_run(const char *text, int start, char c)
 static int sig_run2(const char *text, int start, const char *pair)
 {
     int count = 0;
-    int size = (int)xx_rt_strlen(text);
-    int i;
 
-    for (i = start; i + 1 < size; i += 2) {
-        if (text[i] != pair[0] || text[i + 1] != pair[1]) break;
-        count += 2;
-    }
+    while (text[start + count] == pair[0] && text[start + count + 1] == pair[1]) count += 2;
     return count;
 }
 
@@ -1662,6 +1628,16 @@ int64_t xx_io_signature_find(xx_io_device *device, int64_t offset, int64_t lengt
         return -1;
     if (input.size <= SIZE_MAX) {
         input.bytes = xx_io_buffer_whole(device, xx_io_buffer_search_access(device, length));
+    }
+    if (input.bytes) {
+        /* The first literal has to match as it stands. */
+        const xx_data_sig_record *record = signature->records;
+        while (record->kind == XX_DATA_SIG_SKIP && record + 1 < signature->records + signature->count) ++record;
+        if (record->kind == XX_DATA_SIG_BYTES && record->data && record->data_size > 0 && (uint64_t)record->data_size <= SIZE_MAX &&
+            xx_io_buffer_lacks(device, record->data, (size_t)record->data_size, length)) {
+            sig_input_release(&input);
+            return -1;
+        }
     }
     result = sig_input_find_signature(&input, offset, length, signature, context);
     sig_input_release(&input);

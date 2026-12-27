@@ -1048,6 +1048,59 @@ void die_engine_api_register_binary(JSCtx *pCtx, JSVal object)
 {
     die_engine_api_register_entries(pCtx, object, g_binary_api_table);
 }
+/* Direct mapped by address: a loop body and the code around it fit. */
+#define DISASM_CACHE_SIZE 1024u
+#define DISASM_CACHE_TEXT 80u /* longer ones are decoded each time */
+
+typedef struct DieDisasmEntry {
+    cd_i64 nOffset;
+    cd_u64 nAddress;
+    int nBits; /* 0: free */
+    int nSize;
+    int bInvalid;
+    char sInstruction[DISASM_CACHE_TEXT];
+} DieDisasmEntry;
+
+typedef struct {
+    int nSize;
+    int bInvalid;
+    const char *pText;
+} DieInstruction;
+
+/* The instruction at an offset of the file being scanned. The text is in the
+ * cache or in *pLocal, and valid until the next call. */
+static DieInstruction engine_disasm(DieEngine *pEngine, cd_i64 nOffset, cd_u64 nAddress, XDisasmResult *pLocal)
+{
+    DieDisasmEntry *pEntry = NULL;
+    DieInstruction result;
+    size_t nText;
+
+    if (!pEngine->pDisasmCache) pEngine->pDisasmCache = (DieDisasmEntry *)cd_calloc(DISASM_CACHE_SIZE, sizeof(DieDisasmEntry));
+    if (pEngine->pDisasmCache) {
+        pEntry = &pEngine->pDisasmCache[(nAddress ^ (nAddress >> 10)) % DISASM_CACHE_SIZE];
+        if (pEntry->nBits && pEntry->nBits == pEngine->nBits && pEntry->nOffset == nOffset && pEntry->nAddress == nAddress) {
+            result.nSize = pEntry->nSize;
+            result.bInvalid = pEntry->bInvalid;
+            result.pText = pEntry->sInstruction;
+            return result;
+        }
+    }
+    *pLocal = xdisasm_at(pEngine->device, nOffset, pEngine->nBits, nAddress);
+    result.nSize = pLocal->nSize;
+    result.bInvalid = pLocal->bInvalid;
+    result.pText = pLocal->sInstruction;
+    nText = xx_rt_strlen(pLocal->sInstruction);
+    /* Nothing was read: ask again next time. */
+    if (!pEntry || pLocal->nSize <= 0 || nText >= DISASM_CACHE_TEXT) return result;
+    pEntry->nOffset = nOffset;
+    pEntry->nAddress = nAddress;
+    pEntry->nBits = pEngine->nBits;
+    pEntry->nSize = pLocal->nSize;
+    pEntry->bInvalid = pLocal->bInvalid;
+    xx_rt_memcpy(pEntry->sInstruction, pLocal->sInstruction, nText + 1);
+    return result;
+}
+
 bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, int nArgc, JSVal *pArgv, JSVal *pResult)
 {
     xx_io_device *pFile = pEngine->device;
@@ -1930,53 +1983,56 @@ bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, i
 
         case A_getDisasmLength: {
             cd_i64 nAddress = arg_i64(pCtx, nArgc, pArgv, 0, 0);
-            cd_i64 nOffset = xx_memory_map_address_to_offset_ex(pMap, (cd_u64)nAddress, XX_MEMORY_MAP_LOOKUP_FIRST_MATCH);
+            cd_i64 nOffset = xx_memory_map_address_to_offset_ex(pMap, (cd_u64)nAddress, addressLookup);
             XDisasmResult disasm;
+            DieInstruction instruction;
 
             if (nOffset == -1) {
                 *pResult = js_num(0);
                 return true;
             }
 
-            disasm = xdisasm_at(pFile, nOffset, pEngine->nBits, (cd_u64)nAddress);
+            instruction = engine_disasm(pEngine, nOffset, (cd_u64)nAddress, &disasm);
 
-            *pResult = js_num((double)disasm.nSize);
+            *pResult = js_num((double)instruction.nSize);
             return true;
         }
 
         case A_getDisasmString: {
             cd_i64 nAddress = arg_i64(pCtx, nArgc, pArgv, 0, 0);
-            cd_i64 nOffset = xx_memory_map_address_to_offset_ex(pMap, (cd_u64)nAddress, XX_MEMORY_MAP_LOOKUP_FIRST_MATCH);
+            cd_i64 nOffset = xx_memory_map_address_to_offset_ex(pMap, (cd_u64)nAddress, addressLookup);
             XDisasmResult disasm;
+            DieInstruction instruction;
 
             if (nOffset == -1) {
                 *pResult = js_str(pCtx, "");
                 return true;
             }
 
-            disasm = xdisasm_at(pFile, nOffset, pEngine->nBits, (cd_u64)nAddress);
+            instruction = engine_disasm(pEngine, nOffset, (cd_u64)nAddress, &disasm);
 
             /* The decoder supplies complete uppercase Intel text, including
              * prefixes and the absolute target of a relative transfer. */
-            *pResult = js_str(pCtx, disasm.sInstruction);
+            *pResult = js_str(pCtx, instruction.pText);
             return true;
         }
 
         case A_getDisasmNextAddress: {
             cd_i64 nAddress = arg_i64(pCtx, nArgc, pArgv, 0, 0);
-            cd_i64 nOffset = xx_memory_map_address_to_offset_ex(pMap, (cd_u64)nAddress, XX_MEMORY_MAP_LOOKUP_FIRST_MATCH);
+            cd_i64 nOffset = xx_memory_map_address_to_offset_ex(pMap, (cd_u64)nAddress, addressLookup);
             XDisasmResult disasm;
+            DieInstruction instruction;
 
             if (nOffset == -1) {
                 *pResult = js_num(0);
                 return true;
             }
 
-            disasm = xdisasm_at(pFile, nOffset, pEngine->nBits, (cd_u64)nAddress);
+            instruction = engine_disasm(pEngine, nOffset, (cd_u64)nAddress, &disasm);
 
             /* The script API walks encoded instructions sequentially; branch
              * targets are already included in the formatted instruction. */
-            *pResult = js_num(disasm.nSize > 0 ? (double)xdisasm_next_address(&disasm, (cd_u64)nAddress) : 0);
+            *pResult = js_num(instruction.nSize > 0 && !instruction.bInvalid ? (double)((cd_u64)nAddress + (cd_u64)instruction.nSize) : 0);
             return true;
         }
 
@@ -2438,9 +2494,28 @@ bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, i
                 size_t j;
 
                 if (!bytes || !nCount) break;
-                for (j = 0; j < nCount; ++j) {
-                    cd_u8 nByte = bytes[j];
-                    js_set_index(pCtx, result, i + (cd_i64)j, js_num((bReplaceZero && (nByte == 0)) ? 32 : (double)nByte));
+                for (j = 0; j < nCount;) {
+                    JSObj *array = result.u.o;
+                    cd_i64 index = i + (cd_i64)j;
+                    /* This array is private until return. Fill unused dense
+                     * slots directly, keeping growth and sparse keys in JS. */
+                    if ((cd_u64)index == array->nArrayUsed && array->nArrayUsed < array->nArrayCapacity &&
+                        !array->nArrayStart && !array->bArraySparse && !array->bArrayMapOrder) {
+                        size_t count = array->nArrayCapacity - array->nArrayUsed;
+                        JSVal *slots = array->pArrayData + array->nArrayUsed;
+                        size_t k;
+                        if (count > nCount - j) count = nCount - j;
+                        for (k = 0; k < count; ++k) {
+                            cd_u8 nByte = bytes[j + k];
+                            slots[k] = jsv_num((bReplaceZero && !nByte) ? 32 : nByte);
+                        }
+                        array->nArrayUsed += count;
+                        array->nArrayLen += (cd_i64)count;
+                        j += count;
+                    } else {
+                        cd_u8 nByte = bytes[j++];
+                        js_set_index(pCtx, result, index, jsv_num((bReplaceZero && !nByte) ? 32 : nByte));
+                    }
                 }
                 i += (cd_i64)nCount;
             }
@@ -2459,16 +2534,20 @@ bool die_engine_api_dispatch_binary(DieEngine *pEngine, JSCtx *pCtx, ApiId id, i
         case A_isReleaseBuild: *pResult = js_bool(1); return true;
         case A_isDebugBuild: *pResult = js_bool(0); return true;
 
-        case A_isChecksumCorrect:
         case A_isEntryPointCorrect:
+        case A_isImportTableCorrect:
+        case A_isExportTableCorrect:
+        case A_isSectionsTableCorrect:
+            if (pEngine->bHasPE) return false; /* xx_die_engine_api_pe.c checks these */
+            *pResult = js_bool(1);
+            return true;
+
+        case A_isChecksumCorrect:
         case A_isSectionAlignmentCorrect:
         case A_isFileAlignmentCorrect:
         case A_isHeaderCorrect:
         case A_isRelocsTableCorrect:
-        case A_isImportTableCorrect:
-        case A_isExportTableCorrect:
-        case A_isResourcesTableCorrect:
-        case A_isSectionsTableCorrect: *pResult = js_bool(1); return true;
+        case A_isResourcesTableCorrect: *pResult = js_bool(1); return true;
 
         case A_getFormatMessages: *pResult = js_new_array(pCtx); return true;
         case A_getListOfCompressionMethods: *pResult = js_new_array(pCtx); return true;

@@ -29,6 +29,8 @@
 #include "xxfclib/strings/xx_string.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/memory/xx_memory.h"
+#include "xxfclib/threads/xx_threads.h"
+#include "../js/xx_js_deps.h"
 #include "xxfclib/formats/executable/le/xx_le.h"
 #include "xxfclib/formats/executable/lx/xx_lx.h"
 #include "xxfclib/formats/executable/amigahunk/xx_amigahunk.h"
@@ -92,9 +94,61 @@ static int signature_literal_compare(xx_io_device *pFile, cd_i64 nOffset, const 
     return xx_sig_compare_nibbles(pFile, nOffset, pNormalized, nLength);
 }
 
+#define SIGNATURE_TEXT 256
+
+/* xx_sig_normalize() for a short text: writes to sOut and returns it, or NULL
+ * when the text is too long or has an unpaired quote. *pbPlain is set when the
+ * result has none of $ # + % and *. */
+static char *signature_normalize_short(const char *pText, char *sOut, size_t *pnTextSize, int *pbPlain)
+{
+    static const char digits[] = "0123456789abcdef";
+    const char *p = pText ? pText : "";
+    char *q = sOut, *pEnd = sOut + SIGNATURE_TEXT - 2;
+    int bInside = 0, bPlain = 1;
+    for (; *p; p++) {
+        char c = *p;
+        if (q >= pEnd) return NULL;
+        if (c == '\'') bInside = !bInside;
+        else if (bInside) {
+            *q++ = digits[(unsigned char)c >> 4];
+            *q++ = digits[(unsigned char)c & 15];
+        } else if (c != ' ') {
+            if (c >= '#' && c <= '+' && (c == '$' || c == '#' || c == '+' || c == '%' || c == '*')) bPlain = 0;
+            *q++ = c == '?' ? '.' : (c >= 'A' && c <= 'Z') ? (char)(c - 'A' + 'a') : c;
+        }
+    }
+    if (bInside) return NULL;
+    *q = '\0';
+    *pnTextSize = pText ? (size_t)(p - pText) : 0;
+    *pbPlain = bPlain;
+    return sOut;
+}
+
+/* Whether a byte that the signature starts with differs from the file. */
+static int signature_prefix_differs(xx_io_device *pFile, cd_i64 nOffset, const char *pNormalized)
+{
+    const unsigned char *pWhole = xx_io_buffer_whole(pFile, 0);
+    cd_i64 nSize = xx_io_total_size(pFile);
+    if (!pWhole || nOffset < 0) return 0;
+    for (; nOffset < nSize; nOffset++, pNormalized += 2) {
+        int i, nByte = 0;
+        for (i = 0; i < 2; i++) {
+            char c = pNormalized[i];
+            if (c >= '0' && c <= '9') nByte = nByte * 16 + c - '0';
+            else if (c >= 'a' && c <= 'f') nByte = nByte * 16 + c - 'a' + 10;
+            else return 0;
+        }
+        if (nByte != pWhole[nOffset]) return 1;
+    }
+    return 0;
+}
+
 int die_engine_signature_compare(DieEngine *pEngine, cd_i64 nOffset, const char *pText, int nKind, cd_i64 nCacheBase)
 {
-    char *pNormalized = xx_sig_normalize(pText);
+    char sNormalized[SIGNATURE_TEXT];
+    size_t nTextSize = 0;
+    int bPlain = 0;
+    char *pNormalized = signature_normalize_short(pText, sNormalized, &nTextSize, &bPlain);
     xx_data_signature signature;
     int bValid = 0;
     int bResult = 0;
@@ -107,7 +161,11 @@ int die_engine_signature_compare(DieEngine *pEngine, cd_i64 nOffset, const char 
     cd_u64 nCacheLimit = 0;
 
     if (!pNormalized) {
-        return 0;
+        pNormalized = xx_sig_normalize(pText);
+        if (!pNormalized) return 0;
+        nTextSize = x_strlen(pText ? pText : "");
+        bPlain = !x_strchr(pNormalized, '$') && !x_strchr(pNormalized, '#') && !x_strchr(pNormalized, '+') && !x_strchr(pNormalized, '%') &&
+                 !x_strchr(pNormalized, '*');
     }
     if (nKind != 3 && nCacheBase >= 0 && nCacheBase < xx_io_total_size(pEngine->device) && (nKind != 2 || nCacheBase > 0)) {
         nCacheBytes = (cd_u64)(xx_io_total_size(pEngine->device) - nCacheBase);
@@ -122,11 +180,10 @@ int die_engine_signature_compare(DieEngine *pEngine, cd_i64 nOffset, const char 
     }
     /* Header caching uses normalized length and bytes; EP/overlay caching
      * uses original text length and the hexadecimal cache's character count. */
-    nSliceBytes = x_strlen(nKind == 1 ? pNormalized : (pText ? pText : ""));
-    if ((cd_u64)nSliceBytes < nCacheLimit && !x_strchr(pNormalized, '$') && !x_strchr(pNormalized, '#') && !x_strchr(pNormalized, '+') && !x_strchr(pNormalized, '%') &&
-        !x_strchr(pNormalized, '*')) {
+    nSliceBytes = nKind == 1 ? x_strlen(pNormalized) : nTextSize;
+    if ((cd_u64)nSliceBytes < nCacheLimit && bPlain) {
         bResult = signature_cached_compare(pEngine->device, nCacheBase, nCacheBytes, nDistance, bNegative, pNormalized, nSliceBytes);
-        xx_str_free(pNormalized);
+        if (pNormalized != sNormalized) xx_str_free(pNormalized);
         return bResult;
     }
 
@@ -136,17 +193,22 @@ int die_engine_signature_compare(DieEngine *pEngine, cd_i64 nOffset, const char 
     if (nKind == 2 &&
         (pEngine->pMap->file_type == XX_FILE_TYPE_NE || (pEngine->pMap->file_type == XX_FILE_TYPE_MSDOS && pEngine->pMap->mode == XX_MEMORY_MAP_MODE_SEGMENTS)) &&
         (nCacheBase <= 0 || nOffset < nCacheBase || nOffset >= xx_io_total_size(pEngine->device))) {
-        xx_str_free(pNormalized);
+        if (pNormalized != sNormalized) xx_str_free(pNormalized);
         return 0;
     }
 
     bResult = signature_literal_compare(pEngine->device, nOffset, pNormalized);
     if (bResult >= 0) {
-        xx_str_free(pNormalized);
+        if (pNormalized != sNormalized) xx_str_free(pNormalized);
         return bResult;
     }
 
     bResult = 0;
+    /* No match, whatever follows, and nobody to tell that it is malformed. */
+    if (!bReport && signature_prefix_differs(pEngine->device, nOffset, pNormalized)) {
+        if (pNormalized != sNormalized) xx_str_free(pNormalized);
+        return 0;
+    }
     bValid = xx_sig_valid(pNormalized, &signature, NULL);
     if (!bValid || signature.count == 0) {
         if (bReport) {
@@ -158,7 +220,7 @@ int die_engine_signature_compare(DieEngine *pEngine, cd_i64 nOffset, const char 
                          : xx_io_signature_match(pEngine->device, nOffset, &signature, &pEngine->sigContext, NULL);
     }
     xx_data_signature_free(&signature);
-    xx_str_free(pNormalized);
+    if (pNormalized != sNormalized) xx_str_free(pNormalized);
     return bResult;
 }
 
@@ -296,6 +358,88 @@ static int should_execute(DBSignature *pRecord, XFileType fileType, int bIsCliAs
     return 0;
 }
 
+/* The first scan of a type of file has all of its scripts to parse, which takes
+ * about as long as a quarter of the scan. Threads parse the scripts ahead of the
+ * one being run; running them stays in order on the thread of the scan. */
+#define SCRIPTS_AHEAD_THREADS 3
+#define SCRIPTS_AHEAD_MIN 64
+#define SCRIPTS_AHEAD_STACK (8u * 1024u * 1024u) /* the parser recurses */
+
+typedef struct {
+    DBase *pDb;
+    xx_scan_options *pOptions;
+    XFileType fileType;
+    int bIsCliAssembly;
+    volatile long nNext;    /* the next record to parse */
+    volatile long nRunning; /* the record being run */
+    volatile long nClaimed; /* threads that have taken their number */
+    volatile long parsing[SCRIPTS_AHEAD_THREADS]; /* the record of each thread, or -1 */
+    volatile long bStop;
+    int nThreads;
+    xx_thread_t *threads[SCRIPTS_AHEAD_THREADS];
+} ScriptsAhead;
+
+static int scripts_ahead_thread(void *pArg)
+{
+    ScriptsAhead *pAhead = (ScriptsAhead *)pArg;
+    volatile long *pParsing = &pAhead->parsing[xx_atomic_add(&pAhead->nClaimed, 1)];
+    while (!xx_atomic_load(&pAhead->bStop)) {
+        long i = xx_atomic_add(&pAhead->nNext, 1);
+        DBSignature *pRecord;
+        if (i >= pAhead->pDb->nCount) break;
+        /* Announce the record, then look whether the scan has got there: it
+         * does the same the other way round, so one of the two notices. */
+        (void)xx_atomic_exchange(pParsing, i);
+        if (i <= xx_atomic_add(&pAhead->nRunning, 0)) continue;
+        pRecord = &pAhead->pDb->pRecords[i];
+        if (should_execute(pRecord, pAhead->fileType, pAhead->bIsCliAssembly, pAhead->pOptions))
+            js_program_cache_prepare((JSProgramCache *)pAhead->pDb->pJsProgramCache, pRecord->pText, pRecord->nSize, pRecord->pName);
+    }
+    (void)xx_atomic_exchange(pParsing, -1);
+    return 0;
+}
+
+/* Before the record is run: one that is being parsed is worth waiting for. */
+static void scripts_ahead_reach(ScriptsAhead *pAhead, int nRecord)
+{
+    int i;
+    if (!pAhead->nThreads) return;
+    (void)xx_atomic_exchange(&pAhead->nRunning, nRecord);
+    for (i = 0; i < pAhead->nThreads; i++) {
+        while (xx_atomic_add(&pAhead->parsing[i], 0) == nRecord) xx_thread_yield();
+    }
+}
+
+static void scripts_ahead_start(ScriptsAhead *pAhead, DBase *pDb, XFileType fileType, int bIsCliAssembly, xx_scan_options *pOptions)
+{
+    int i, nScripts = 0, nThreads;
+    x_memset(pAhead, 0, sizeof(*pAhead));
+    /* The soft out-of-memory policy belongs to the thread that asked for it. */
+    if (!pDb->pJsProgramCache || xx_js_soft_oom()) return;
+    for (i = 0; i < pDb->nCount && nScripts < SCRIPTS_AHEAD_MIN; i++) nScripts += should_execute(&pDb->pRecords[i], fileType, bIsCliAssembly, pOptions);
+    if (nScripts < SCRIPTS_AHEAD_MIN) return;
+    nThreads = (int)xx_thread_cpu_count() - 1;
+    if (nThreads > SCRIPTS_AHEAD_THREADS) nThreads = SCRIPTS_AHEAD_THREADS;
+    if (nThreads < 1 || !js_program_cache_first((JSProgramCache *)pDb->pJsProgramCache, (unsigned)fileType * 2u + (bIsCliAssembly ? 1u : 0u))) return;
+    pAhead->pDb = pDb;
+    pAhead->pOptions = pOptions;
+    pAhead->fileType = fileType;
+    pAhead->bIsCliAssembly = bIsCliAssembly;
+    pAhead->nRunning = -1;
+    for (i = 0; i < SCRIPTS_AHEAD_THREADS; i++) pAhead->parsing[i] = -1;
+    while (pAhead->nThreads < nThreads) {
+        xx_thread_t *pThread = xx_thread_create_ex(scripts_ahead_thread, pAhead, SCRIPTS_AHEAD_STACK);
+        if (!pThread) break;
+        pAhead->threads[pAhead->nThreads++] = pThread;
+    }
+}
+
+static void scripts_ahead_stop(ScriptsAhead *pAhead)
+{
+    if (pAhead->nThreads) xx_atomic_store(&pAhead->bStop, 1);
+    while (pAhead->nThreads) (void)xx_thread_join(pAhead->threads[--pAhead->nThreads], NULL);
+}
+
 void die_engine_record_init(DieEngine *pEngine, xx_scan_record *pRecord)
 {
     x_memset(pRecord, 0, sizeof(*pRecord));
@@ -340,7 +484,7 @@ static void run_script(DieEngine *pEngine, DBSignature *pRecord, int bCallDetect
 
     /* Setting CDIE_TRACE traces the script order, which is the quickest way
      * to find the culprit when a rule misbehaves on an unusual input.      */
-    if (x_getenv("CDIE_TRACE")) {
+    if (pEngine->bTrace) {
         x_fprintf(x_stderr(), "[cdie] %s\n", pRecord->pName);
         x_fflush(x_stderr());
     }
@@ -358,7 +502,9 @@ static void run_script(DieEngine *pEngine, DBSignature *pRecord, int bCallDetect
 
     js_clear_error(pCtx);
 
-    if (js_is_bytecode(pRecord->pText, pRecord->nSize)) {
+    if (pEngine->pDb->pJsProgramCache && !(pEngine->pDebug && pRecord->pText == pEngine->pDebug->signature_source)) {
+        bEvalResult = js_eval_nested_static(pCtx, pRecord->pText, pRecord->nSize, source_name);
+    } else if (js_is_bytecode(pRecord->pText, pRecord->nSize)) {
         bEvalResult = js_eval_nested_bytecode(pCtx, pRecord->pText, pRecord->nSize, source_name);
     } else {
         bEvalResult = js_eval_nested(pCtx, pRecord->pText, source_name);
@@ -803,6 +949,7 @@ static int scan_run_pass(xx_io_device *device, XFileType fileType, int bIsCliAss
      * over 3 KB on its own. Keeping it off the stack reduces pressure during
      * nested scans. cd_calloc never returns NULL and zeroes the allocation. */
     DieEngine *pEngine = (DieEngine *)cd_calloc(1, sizeof(DieEngine));
+    ScriptsAhead ahead;
     xx_memory_map binaryMap;
     int i = 0;
     int read_failed;
@@ -843,6 +990,11 @@ static int scan_run_pass(xx_io_device *device, XFileType fileType, int bIsCliAss
     pEngine->pResult = pResult;
     pEngine->pd = pd;
     pEngine->pDebug = debug;
+    pEngine->bTrace = x_getenv("CDIE_TRACE") != NULL;
+
+    /* A debugger may change the scripts and wants nothing going on besides. */
+    if (debug) x_memset(&ahead, 0, sizeof(ahead));
+    else scripts_ahead_start(&ahead, pDb, pEngine->fileType, pEngine->bIsCliAssembly, pOptions);
 
     if ((pEngine->fileType == XFT_PE32) || (pEngine->fileType == XFT_PE64)) {
         pEngine->bHasPE = xx_pe_inspect_analyze_from_device(&pEngine->pe, pEngine->device, 0, NULL);
@@ -916,6 +1068,7 @@ static int scan_run_pass(xx_io_device *device, XFileType fileType, int bIsCliAss
             }
         }
         if (script_map < 0) {
+            scripts_ahead_stop(&ahead);
             xx_memory_map_cleanup(&binaryMap);
             xx_io_close(pEngine->device);
             cd_free(pEngine);
@@ -945,13 +1098,13 @@ static int scan_run_pass(xx_io_device *device, XFileType fileType, int bIsCliAss
         pEngine->pMap = &binaryMap;
     }
 
-    /* NE and LE/LX branch/pointer signatures use the same reverse physical
+    /* PE, NE and LE/LX branch/pointer signatures use the same reverse physical
      * lookup as XBinary's address conversions, including segments/objects
      * overlapping headers (both script maps copy XNE/XLE file parts).
      * Other formats retain their existing signature lookup policy. */
     xx_data_sig_context_from_memory_map_ex(
         &pEngine->sigContext, pEngine->pMap,
-        (pEngine->pMap->file_type == XX_FILE_TYPE_NE || pEngine->pMap->file_type == XX_FILE_TYPE_LE || pEngine->pMap->file_type == XX_FILE_TYPE_LX)
+        (pEngine->bHasPE || pEngine->pMap->file_type == XX_FILE_TYPE_NE || pEngine->pMap->file_type == XX_FILE_TYPE_LE || pEngine->pMap->file_type == XX_FILE_TYPE_LX)
             ? XX_MEMORY_MAP_LOOKUP_LAST_PHYSICAL
             : XX_MEMORY_MAP_LOOKUP_FIRST_MATCH,
         true);
@@ -1018,6 +1171,7 @@ static int scan_run_pass(xx_io_device *device, XFileType fileType, int bIsCliAss
         for (i = 0; (i < pDb->nCount) && (!pEngine->bStop) && (!cd_alloc_oom()) && !xx_io_buffer_failed(pEngine->device) && !xx_pd_is_stopped(pd); i++) {
             xx_pd_set_current(pd, progress, (uint64_t)i);
             if (xx_pd_is_stopped(pd)) break;
+            scripts_ahead_reach(&ahead, i);
             if (should_execute(&pDb->pRecords[i], pEngine->fileType, pEngine->bIsCliAssembly, pOptions)) {
                 /* Profiling stores the elapsed time in the record it is given;
                  * the database is shared by concurrent scans, so time a copy. */
@@ -1030,6 +1184,7 @@ static int scan_run_pass(xx_io_device *device, XFileType fileType, int bIsCliAss
             }
         }
     }
+    scripts_ahead_stop(&ahead);
     /* Results added from here on (Unknown) have no script. */
     pEngine->pCurrentScriptPath = NULL;
 
@@ -1047,6 +1202,28 @@ static int scan_run_pass(xx_io_device *device, XFileType fileType, int bIsCliAss
         pRecord->priority = xx_scan_type_to_prio("Unknown");
         pRecord->is_unknown = 1;
         pResult->nCount = 1;
+    }
+
+    /* The scripts can see a result with no name, but DiE never shows one */
+    {
+        int nKept = 0;
+
+        for (i = 0; i < pResult->nCount; i++) {
+            xx_scan_record *pRecord = &pResult->pRecords[i];
+
+            if (pRecord->name && pRecord->name[0]) {
+                pResult->pRecords[nKept++] = *pRecord;
+            } else {
+                cd_free((void *)pRecord->type);
+                cd_free((void *)pRecord->name);
+                cd_free((void *)pRecord->version);
+                cd_free((void *)pRecord->info);
+                cd_free((void *)pRecord->format_id);
+                cd_free((void *)pRecord->archive_member);
+                cd_free((void *)pRecord->source_ref);
+            }
+        }
+        pResult->nCount = nKept;
     }
 
     /* DiE sorts each pass before merging independent interpretations. */
@@ -1072,6 +1249,7 @@ static int scan_run_pass(xx_io_device *device, XFileType fileType, int bIsCliAss
     }
 
     cd_free(pEngine->pBlackList);
+    cd_free(pEngine->pDisasmCache);
     cd_free(pEngine->pCurrentFormatId);
     cd_free(pEngine->pCurrentFormatName);
     die_engine_profile_free(pEngine);
@@ -1398,6 +1576,7 @@ int die_engine_detect_file_types(const char *pFileName, die_engine_file_type_fn 
     if (!pFileName || !pFileName[0]) return 0;
     source = xx_io_file_open(pFileName, "rb");
     if (!source) return 0;
+    (void)xx_io_file_cache_reads(source);
     device = xx_io_buffer_open_auto(source, 0, xx_get_file_memory_limit(), true);
     if (!device) {
         xx_io_close(source);
@@ -1467,6 +1646,7 @@ int die_engine_scan_file_type_debug_pd(const char *file_name, DBase *database, x
         xx_pd_set_error(pd, XXFC_ERR_IO, "Cannot open DIE debugger input");
         goto done;
     }
+    (void)xx_io_file_cache_reads(source);
     total = xx_io_total_size(source);
     if (total < 0) {
         xx_pd_set_error(pd, XXFC_ERR_IO, "Cannot determine DIE debugger input size");

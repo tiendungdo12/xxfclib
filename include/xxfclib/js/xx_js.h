@@ -90,6 +90,11 @@ XXFC_API void js_free(JSCtx *pCtx);
  * NULL disables caching. A context remains single-threaded. */
 XXFC_API JSProgramCache *js_program_cache_new(size_t nLimit);
 XXFC_API void js_program_cache_free(JSProgramCache *pCache);
+/** Whether this is the first call with this number (0 to 255) on the cache. */
+XXFC_API int js_program_cache_first(JSProgramCache *pCache, unsigned nNumber);
+/** Parses a program that js_eval_nested_static() is going to be given into the
+ * cache, on any thread. Errors are left for that call to report. */
+XXFC_API void js_program_cache_prepare(JSProgramCache *pCache, const void *pData, size_t nSize, const char *pName);
 XXFC_API void js_set_program_cache(JSCtx *pCtx, JSProgramCache *pCache);
 
 /* Parse a source span (no NULs) or decode xx_js bytecode without running
@@ -103,6 +108,10 @@ XXFC_API int js_eval(JSCtx *pCtx, const char *pSource, const char *pName, JSVal 
 /* Same as js_eval but keeps a pending exception intact; used for nested
  * evaluation such as the DIE includeScript() helper.                       */
 XXFC_API int js_eval_nested(JSCtx *pCtx, const char *pSource, const char *pName);
+/* The same for zero-terminated source or bytecode of nSize bytes that neither
+ * changes nor moves as long as the program cache of the context exists. The
+ * cache then knows a program by its address and keeps no copy of the text. */
+XXFC_API int js_eval_nested_static(JSCtx *pCtx, const void *pData, size_t nSize, const char *pName);
 
 /* ------------------------------------------------------------ bytecode  */
 
@@ -110,6 +119,9 @@ XXFC_API int js_eval_nested(JSCtx *pCtx, const char *pSource, const char *pName)
 XXFC_API int js_is_bytecode(const void *pData, size_t nSize);
 
 /* Compiles JavaScript source to serialized binary bytecode.
+ * Format version 4 holds the program tree and, for each function, the commands
+ * the engine executes. Files of versions 1 to 3 hold the tree alone; they are
+ * still accepted and their functions are compiled when first called.
  * Returns an allocated buffer (owned by caller, free with xx_rt_free or cd_free).
  * Stores buffer size in *pOutSize. Returns NULL on error. */
 XXFC_API void *js_compile_to_bytecode(JSCtx *pCtx, const char *pSource, const char *pName, size_t *pOutSize);

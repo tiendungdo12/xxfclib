@@ -120,6 +120,16 @@ static JSVal fn_regexp_test(JSCtx *pCtx, JSVal thisVal, int nArgc, JSVal *pArgv,
     return js_bool(bResult);
 }
 
+/* index and input of a match array */
+void js_put_match_place(JSCtx *pCtx, JSObj *pArray, int32_t nIndex, JSVal input)
+{
+    JSVal values[2];
+    values[0] = js_num((double)nIndex);
+    values[1] = js_dup(input);
+    pArray->bArrayMapOrder = 1;
+    jsobj_put_shape(pCtx, pArray, JS_SHAPE_MATCH, values);
+}
+
 static JSVal fn_regexp_exec(JSCtx *pCtx, JSVal thisVal, int nArgc, JSVal *pArgv, void *pUser)
 {
     JSRegExp *pRegExp = js_get_regexp(thisVal);
@@ -174,8 +184,7 @@ static JSVal fn_regexp_exec(JSCtx *pCtx, JSVal thisVal, int nArgc, JSVal *pArgv,
         }
 
         result.u.o->nArrayLen = xx_regex_ngroups(pRegExp) + 1;
-        jsobj_put_hidden_static(pCtx, result.u.o, "index", js_num((double)pCaps[0]));
-        jsobj_put_hidden_static(pCtx, result.u.o, "input", js_dup(text));
+        js_put_match_place(pCtx, result.u.o, pCaps[0], text);
 
         if (xx_regex_global(pRegExp)) {
             js_set(pCtx, thisVal, "lastIndex", js_num((double)pCaps[1]));
@@ -200,13 +209,7 @@ static JSVal regexp_display_source(JSCtx *pCtx, const JSRegExp *pRegExp)
     xx_buf_t buf;
     JSVal result;
     if (nSize == 0) return js_str(pCtx, "(?:)");
-    for (i = 0; i < nSize; i++) {
-        char ch = pSource[i];
-        if ((ch == '/' && !bEscaped) || ch == '\n' || ch == '\r') break;
-        bEscaped = ch == '\\' ? !bEscaped : 0;
-    }
-    if (i == nSize) return js_strn(pCtx, pSource, nSize);
-    bEscaped = 0;
+    if (xx_regex_plain_source(pRegExp)) return js_strn(pCtx, pSource, nSize);
     xx_buf_init(&buf);
     for (i = 0; i < nSize; i++) {
         char ch = pSource[i];
@@ -265,26 +268,62 @@ JSRegExp *js_get_regexp(JSVal value)
     return NULL;
 }
 
+/* Nothing but the cache refers to the object, and a script that did has left
+ * it as js_new_regexp_shared_val made it. */
+static int regexp_object_is_new(JSCtx *pCtx, const JSRegExpCacheEntry *pCached)
+{
+    const JSObj *pObj = pCached->pObj;
+    const JSProp *p = pObj->props.pEntries;
+    const JSRegExp *pRegExp = pObj->pRegExp;
+    int i;
+    if (pObj->nRef != 1 || pObj->nMapRefs || pObj->pProto != pCtx->pRegExpProto || !pObj->bExtensible || pObj->props.nSize != 6 || pObj->props.nLive != 6) return 0;
+    for (i = 0; i < 6; i++) {
+        if (!p[i].bDontEnum || p[i].value.tag != (i < 2 ? JT_STR : i < 5 ? JT_BOOL : JT_NUM)) return 0;
+    }
+    return p[0].value.u.s == pCached->pSource && p[1].value.u.s == pCached->pFlags && !p[2].value.u.b == !xx_regex_global(pRegExp) &&
+           !p[3].value.u.b == !xx_regex_ignorecase(pRegExp) && !p[4].value.u.b == !xx_regex_multiline(pRegExp) && p[5].value.u.n == 0;
+}
+
 JSVal js_new_regexp_shared_val(JSCtx *pCtx, JSRegExp *pRegExp)
 {
-    JSObj *pObj = jsobj_new(pCtx, JCLASS_REGEXP, pCtx->pRegExpProto);
+    uintptr_t nKey = (uintptr_t)pRegExp >> 4;
+    JSRegExpCacheEntry *pCached = &pCtx->regexpObjects[(nKey ^ (nKey >> 7)) & (JS_REGEXP_OBJECTS - 1)];
+    JSObj *pObj = pCached->pObj;
+    JSVal values[6];
+    if (pObj && pObj->pRegExp == pRegExp && regexp_object_is_new(pCtx, pCached)) return jsval_obj(jsobj_ref(pObj));
+
+    pObj = jsobj_new(pCtx, JCLASS_REGEXP, pCtx->pRegExpProto);
     pObj->pRegExp = xx_regex_ref(pRegExp);
 
-    jsobj_put_hidden_static(pCtx, pObj, "source", regexp_display_source(pCtx, pRegExp));
-    jsobj_put_hidden_static(pCtx, pObj, "flags", regexp_display_flags(pCtx, pRegExp));
-    jsobj_put_hidden_static(pCtx, pObj, "global", js_bool(xx_regex_global(pObj->pRegExp)));
-    jsobj_put_hidden_static(pCtx, pObj, "ignoreCase", js_bool(xx_regex_ignorecase(pObj->pRegExp)));
-    jsobj_put_hidden_static(pCtx, pObj, "multiline", js_bool(xx_regex_multiline(pObj->pRegExp)));
-    jsobj_put_hidden_static(pCtx, pObj, "lastIndex", js_num(0));
+    values[0] = regexp_display_source(pCtx, pRegExp);
+    values[1] = regexp_display_flags(pCtx, pRegExp);
+    values[2] = js_bool(xx_regex_global(pRegExp));
+    values[3] = js_bool(xx_regex_ignorecase(pRegExp));
+    values[4] = js_bool(xx_regex_multiline(pRegExp));
+    values[5] = js_num(0);
+    jsobj_put_shape(pCtx, pObj, JS_SHAPE_REGEXP, values);
 
+    {
+        JSRegExpCacheEntry old = *pCached;
+        pCached->pObj = jsobj_ref(pObj);
+        pCached->pSource = jsstr_ref(values[0].u.s);
+        pCached->pFlags = jsstr_ref(values[1].u.s);
+        jsobj_unref(pCtx, old.pObj);
+        jsstr_unref(pCtx, old.pSource);
+        jsstr_unref(pCtx, old.pFlags);
+    }
     return jsval_obj(pObj);
 }
 
 JSVal js_new_regexp_n_val(JSCtx *pCtx, const char *pPattern, size_t nPatternSize, const char *pFlags, size_t nFlagsSize)
 {
     char *pError = NULL;
-    JSRegExp *pRegExp = js_compile_regexp_n(pPattern, nPatternSize, pFlags, nFlagsSize, &pError);
+    JSRegExp *pRegExp = js_regexp_cache_get(pCtx, pPattern, nPatternSize, pFlags, nFlagsSize);
     JSVal result;
+    if (!pRegExp) {
+        pRegExp = js_compile_regexp_n(pPattern, nPatternSize, pFlags, nFlagsSize, &pError);
+        if (pRegExp) js_regexp_cache_put(pCtx, pRegExp);
+    }
     if (!pRegExp) {
         result = js_throw(pCtx, "SyntaxError: Invalid regular expression: %s", pError ? pError : "");
         xx_js_free(pError);
