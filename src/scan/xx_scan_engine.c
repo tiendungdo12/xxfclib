@@ -19,7 +19,7 @@
  * SOFTWARE.
  */
 
-#include "xxfclib/scan/xx_scan.h"
+#include "xx_scan_internal.h"
 #include "xxfclib/global/xx_global.h"
 #include "xxfclib/memory/xx_memory.h"
 #include "xxfclib/rt/xx_rt.h"
@@ -81,7 +81,7 @@ static uint64_t xx_scan_mix64(uint64_t value)
     return value;
 }
 
-static uint64_t xx_scan_new_id(void)
+uint64_t xx_scan_new_id(void)
 {
     uint32_t seed = (uint32_t)xx_scan_id_seed;
     uint64_t id;
@@ -111,16 +111,42 @@ static size_t xx_scan_build_plan(const xx_scan_options *options, xx_file_type_t 
             case XX_FILE_TYPE_LX: types[count++] = XX_FILE_TYPE_MSDOS; break;
             case XX_FILE_TYPE_APK:
             case XX_FILE_TYPE_IPA:
-                types[count++] = XX_FILE_TYPE_ZIP;
                 types[count++] = XX_FILE_TYPE_JAR;
+                types[count++] = XX_FILE_TYPE_ZIP;
                 break;
             case XX_FILE_TYPE_JAR: types[count++] = XX_FILE_TYPE_ZIP; break;
             case XX_FILE_TYPE_DOS4G: types[count++] = XX_FILE_TYPE_DOS16M; break;
             default: break;
         }
     }
-    types[count++] = options->file_type;
+    /* XScanEngine scans an IPA as Binary: there are no IPA signatures. */
+    types[count++] = options->file_type == XX_FILE_TYPE_IPA ? XX_FILE_TYPE_BINARY : options->file_type;
     return count;
+}
+
+/* Keep one ZIP container when NFD reports it in several derived passes.
+ * Keep all strings owned by the original result until the caller frees it. */
+static bool xx_scan_append_pass(xx_scan_engine *engine, xx_scan_result *result, xx_scan_result *part, xx_pd_struct *pd)
+{
+    int i, j;
+    if (engine->ops->id == XX_SCAN_ENGINE_NFD && (part->file_type == XX_FILE_TYPE_ZIP || part->file_type == XX_FILE_TYPE_JAR ||
+                                                  part->file_type == XX_FILE_TYPE_APK || part->file_type == XX_FILE_TYPE_IPA)) {
+        for (i = 0; i < part->nCount; ++i) {
+            xx_scan_record *record = &part->pRecords[i];
+            if (!record->name || xx_rt_strcmp(record->name, "ZIP")) continue;
+            for (j = 0; j < result->nCount; ++j) {
+                if (result->pRecords[j].name && !xx_rt_strcmp(result->pRecords[j].name, "ZIP")) {
+                    xx_scan_result view = *part;
+                    xx_scan_record container = *record;
+                    --view.nCount;
+                    xx_rt_memmove(record, record + 1, (size_t)(view.nCount - i) * sizeof(*record));
+                    part->pRecords[view.nCount] = container;
+                    return xx_scan_append_result(engine, result, &view, 0, pd);
+                }
+            }
+        }
+    }
+    return xx_scan_append_result(engine, result, part, 0, pd);
 }
 
 static xx_scan_result *xx_scan_run_plan(xx_scan_engine *engine, xx_io_device *device, const xx_scan_options *options, const xx_scan_result *forbidden_result,
@@ -130,6 +156,10 @@ static xx_scan_result *xx_scan_run_plan(xx_scan_engine *engine, xx_io_device *de
     size_t count = xx_scan_build_plan(options, types);
     size_t index;
     xx_scan_result *result = NULL;
+
+    /* NFD has a ZIP-backed IPA detector. Other engines retain the binary pass. */
+    if (engine->ops->id == XX_SCAN_ENGINE_NFD && options->file_type == XX_FILE_TYPE_IPA)
+        types[count - 1] = XX_FILE_TYPE_IPA;
 
     /* Validate the whole plan before running the one concrete region op. */
     for (index = 0; index < count; ++index) {
@@ -201,7 +231,7 @@ static xx_scan_result *xx_scan_run_plan(xx_scan_engine *engine, xx_io_device *de
         if (!result) {
             result = part;
         } else {
-            bool appended = xx_scan_append_result(engine, result, part, 0, pd);
+            bool appended = xx_scan_append_pass(engine, result, part, pd);
             xx_scan_free_result(engine, part);
             if (!appended || (pd && pd->is_stop)) {
                 if (pd && !pd->last_error && !pd->is_stop) xx_pd_set_error(pd, XXFC_ERR_GENERIC, "Cannot append scan result");
@@ -209,6 +239,7 @@ static xx_scan_result *xx_scan_run_plan(xx_scan_engine *engine, xx_io_device *de
             }
         }
     }
+    if (options->file_type == XX_FILE_TYPE_IPA) result->file_type = XX_FILE_TYPE_IPA;
     return result;
 failed:
     if (result) xx_scan_free_result(engine, result);
@@ -238,11 +269,11 @@ static bool xx_scan_zip_family(xx_file_type_t type)
     return type == XX_FILE_TYPE_ZIP || type == XX_FILE_TYPE_ZIP64 || type == XX_FILE_TYPE_JAR || type == XX_FILE_TYPE_APK || type == XX_FILE_TYPE_IPA;
 }
 
-static bool xx_scan_resolve_options(xx_io_device *device, xx_scan_options *options, bool *zip_not_aligned, xx_pd_struct *pd)
+static bool xx_scan_resolve_options(const xx_scan_engine *engine, xx_io_device *device, xx_scan_options *options, bool *zip_not_aligned, xx_pd_struct *pd)
 {
     bool infer_type = options->file_type == XX_FILE_TYPE_UNKNOWN;
     if (infer_type || xx_scan_zip_family(options->file_type)) {
-        xx_list_t *types = xx_scan_detect_type_ex(device, options, pd, zip_not_aligned);
+        xx_list_t *types = xx_scan_detect_types_internal(device, options, pd, zip_not_aligned, engine->ops->id != XX_SCAN_ENGINE_NFD);
         if (!types) {
             if (pd && !pd->last_error && !pd->is_stop) xx_pd_set_error(pd, XXFC_ERR_GENERIC, "Scan file-type detection failed");
             return false;
@@ -387,7 +418,7 @@ static bool xx_scan_is_scanable_types(const xx_list_t *types)
 static bool xx_scan_child_is_scanable(xx_scan_engine *engine, xx_io_device *device, const xx_scan_options *options, xx_pd_struct *pd)
 {
     bool zip_not_aligned;
-    xx_list_t *types = xx_scan_detect_type_ex(device, options, pd, &zip_not_aligned);
+    xx_list_t *types = xx_scan_detect_types_internal(device, options, pd, &zip_not_aligned, engine->ops->id != XX_SCAN_ENGINE_NFD);
     bool scanable = xx_scan_is_scanable_types(types);
     if (types) xx_list_destroy(types);
     if (!scanable && !xx_pd_is_stopped(pd) && !(pd && pd->last_error)) scanable = xx_scan_archive_is_tar(device);
@@ -436,7 +467,6 @@ static bool xx_scan_run_resource(void *context, const xx_resource_record *resour
     child_options.recursive_scan = false;
     child_options.overlay_scan = false;
     child_options.resources_scan = false;
-    child_options.all_types_scan = false;
 
     if (!scan->options->aggressive_scan && !xx_scan_child_is_scanable(engine, child_device, &child_options, pd)) {
         xx_io_close(child_device);
@@ -532,7 +562,6 @@ static bool xx_scan_run_archive_member(void *context, const xx_scan_archive_memb
     child_options.overlay_scan = false;
     child_options.resources_scan = false;
     child_options.archives_scan = scan->options->archives_scan && scan->archive_depth + 1U < XX_SCAN_ARCHIVE_MAX_DEPTH;
-    child_options.all_types_scan = false;
 
     if (!scan->options->aggressive_scan && !xx_scan_child_is_scanable(engine, member->device, &child_options, pd))
         return !xx_pd_is_stopped(pd) && !(pd && pd->last_error);
@@ -661,7 +690,6 @@ static xx_scan_result *xx_scan_run_overlay(xx_scan_engine *engine, xx_io_device 
     overlay_options.recursive_scan = false;
     overlay_options.overlay_scan = false;
     overlay_options.resources_scan = false;
-    overlay_options.all_types_scan = false;
 
     /* Use the same detection, buffering and dispatch path as a normal scan.
        The borrowed outer result must not be returned or freed by the child. */
@@ -779,7 +807,7 @@ static xx_scan_result *xx_scan_internal(xx_scan_engine *engine, xx_io_device *de
         resolved.archive_compressed = false;
         resolved.archive_method = NULL;
     }
-    if (!xx_scan_resolve_options(scan_device, &resolved, &zip_not_aligned, pd)) goto done;
+    if (!xx_scan_resolve_options(engine, scan_device, &resolved, &zip_not_aligned, pd)) goto done;
     result = xx_scan_run_plan(engine, scan_device, &resolved, forbidden_result, archive_depth, zip_not_aligned, pd);
     if (result && resolved.resources_scan) {
 #if XXFC_ENABLE_STREAM_RESOURCES
@@ -829,8 +857,17 @@ done:
 xx_scan_result *xx_scan(xx_scan_engine *engine, xx_io_device *device, const xx_scan_options *options, xx_pd_struct *pd)
 {
     xx_scan_shared shared;
+    xx_scan_result *result;
+    int64_t saved = device && engine && engine->ops && engine->ops->id == XX_SCAN_ENGINE_NFD ? xx_io_tell(device) : -1;
     xx_mem_zero(&shared, sizeof(shared));
-    return xx_scan_internal(engine, device, options, NULL, 0, XX_SCAN_PART_INPUT, 0U, &shared, pd);
+    result = xx_scan_internal(engine, device, options, NULL, 0, XX_SCAN_PART_INPUT, 0U, &shared, pd);
+    /* Reads through a subdevice can also advance its borrowed parent. */
+    if (saved >= 0 && xx_io_tell(device) != saved && xx_io_seek64(device, saved, SEEK_SET) != 0 && result) {
+        xx_scan_free_result(engine, result);
+        xx_pd_set_error(pd, XXFC_ERR_IO, "Cannot restore scan input position");
+        return NULL;
+    }
+    return result;
 }
 
 xx_scan_result *xx_scan_device(xx_scan_engine *engine, xx_io_device *device, const xx_scan_options *options, xx_pd_struct *pd)

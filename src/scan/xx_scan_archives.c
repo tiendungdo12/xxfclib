@@ -697,7 +697,8 @@ static xx_scan_member_status xx_scan_archive_zip_decode(xx_scan_archive_sink *si
 #endif
             case 8:
                 complete = method == 12U ? xx_bzip2_unpack_device(source, offset, compressed, destination, pd)
-                                         : xx_deflate_unpack_device(source, offset, compressed, destination, method == 9U, pd);
+                                         : xx_deflate_unpack_device_flags(source, offset, compressed, destination, method == 9U, 0U, NULL, 0U, NULL,
+                                                                          XX_DEFLATE_UNPACK_ZLIB_STRICT, pd);
                 break;
             default: return XX_SCAN_MEMBER_SKIPPED;
         }
@@ -833,6 +834,7 @@ static bool xx_scan_archive_stream(Abstractformat *format, xx_file_type_t type, 
         goto done;
     }
 
+    if (xx_scan_archive_is_zip(type)) ((xx_zip *)format)->allow_nul_names = true;
     state = xx_format_create_archive_records_reading(format, &limits.list_meta, pd);
     if (!state) {
         /* Records that cannot be read: nothing is expanded (initUnpack
@@ -858,7 +860,8 @@ static bool xx_scan_archive_stream(Abstractformat *format, xx_file_type_t type, 
         if (count == count_limit) break;
         ++count;
         name = xx_archive_record_get_original_name(record);
-        if (!name) {
+        /* A ZIP name as XZip decodes it (UTF-8, Unicode Path, code page 437). */
+        if (!name || xx_scan_archive_is_zip(type)) {
             const wchar_t *wide_name = xx_archive_record_get_original_name_w(record);
             if (wide_name) {
                 owned_name = xx_str_unicode_to_utf8(wide_name);
@@ -867,7 +870,7 @@ static bool xx_scan_archive_stream(Abstractformat *format, xx_file_type_t type, 
                     goto done;
                 }
                 name = owned_name;
-            } else name = ""; /* XScanEngine prints a nameless member without a name. */
+            } else if (!name) name = ""; /* XScanEngine prints a nameless member without a name. */
         }
         method = xx_archive_record_get_meta_u64(record, XX_META_ID_COMPRESSION_METHOD, UINT64_MAX);
         decoded_size = xx_archive_record_get_meta_u64(record, XX_META_ID_UNCOMPRESSED_SIZE, UINT64_MAX);

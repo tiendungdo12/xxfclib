@@ -21,6 +21,8 @@
 
 #include "xx_die_engine_api_internal.h"
 #include "xxfclib/global/xx_global.h"
+#include "xxfclib/codepages/xx_codepage.h"
+#include "xxfclib/regex/xx_regex_unicode16.h"
 #include "xxfclib/memory/xx_memory.h"
 #include "xxfclib/fs/xx_fs.h"
 #include "xxfclib/strings/xx_string.h"
@@ -241,6 +243,26 @@ void die_engine_api_value_to_hex_ex(cd_u64 nValue, char *pBuffer, size_t nBuffer
     x_snprintf(pBuffer, nBufferSize, "%0*llx", nWidth, (unsigned long long)nValue);
 }
 
+/* XBinary::cleanString tests individual QChars for letters, numbers and punctuation. */
+static bool script_keeps_char(uint32_t scalar)
+{
+    static const char *const categories[] = {"letter", "number", "punctuation"};
+    size_t i;
+    if (scalar > 0xffff) return false;
+    for (i = 0; i < sizeof(categories) / sizeof(categories[0]); ++i) {
+        int index = xx_regex_unicode16_find(XX_REGEX_UNICODE16_GENERAL_CATEGORY, categories[i]);
+        const xx_regex_unicode16_table *table = xx_regex_unicode16_table_at((size_t)index);
+        size_t low = 0, high = table ? table->count : 0;
+        while (low < high) {
+            size_t mid = low + (high - low) / 2;
+            if (scalar < table->ranges[mid].first) high = mid;
+            else if (scalar > table->ranges[mid].last) low = mid + 1;
+            else return true;
+        }
+    }
+    return false;
+}
+
 char *die_engine_api_clean_string(const char *pString)
 {
     CDBuf buf;
@@ -252,7 +274,14 @@ char *die_engine_api_clean_string(const char *pString)
     for (i = 0; i < nSize; i++) {
         unsigned char nChar = (unsigned char)pString[i];
 
-        if ((nChar >= 0x20) && (nChar != 0x7F)) {
+        if (nChar >= 0x80) {
+            size_t used = 0;
+            uint32_t scalar;
+            if (xx_codepage_decode(xx_codepage_find("UTF-8"), (const unsigned char *)pString + i, nSize - i, &used, &scalar) == XX_CODEPAGE_OK && used) {
+                if (script_keeps_char(scalar)) cdbuf_append(&buf, pString + i, used);
+                i += used - 1;
+            }
+        } else if ((nChar > 0x20) && (nChar != 0x7F) && !x_strchr("$+<=>^`|~", nChar)) {
             cdbuf_append_ch(&buf, (char)nChar);
         }
     }
@@ -272,12 +301,13 @@ int die_engine_api_has_legacy_script_map(const xx_memory_map *map)
  * the header and object pages, so trailing name tables count as overlay). */
 int die_engine_api_has_map_overlay(const xx_memory_map *map)
 {
-    return die_engine_api_has_legacy_script_map(map) || map->file_type == XX_FILE_TYPE_LE || map->file_type == XX_FILE_TYPE_LX;
+    return die_engine_api_has_legacy_script_map(map) || map->file_type == XX_FILE_TYPE_LE || map->file_type == XX_FILE_TYPE_LX ||
+           map->file_type == XX_FILE_TYPE_AMIGAHUNK || map->file_type == XX_FILE_TYPE_MACHO32 || map->file_type == XX_FILE_TYPE_MACHO64;
 }
 
 cd_i64 die_engine_api_script_entry_point_offset(DieEngine *pEngine)
 {
-    if (pEngine->pMap->file_type == XX_FILE_TYPE_COM) {
+    if (pEngine->fileType == XFT_BINARY || pEngine->pMap->file_type == XX_FILE_TYPE_COM) {
         /* XCOM loads file offset zero at its entry address (0x100). */
         return 0;
     }
@@ -341,7 +371,7 @@ cd_i64 die_engine_api_legacy_overlay_offset(const xx_memory_map *map)
 void die_engine_api_fix_offset_size(DieEngine *pEngine, cd_i64 *pnOffset, cd_i64 *pnSize)
 {
     if ((*pnOffset >= 0) && (*pnOffset < xx_io_total_size(pEngine->device))) {
-        if ((*pnSize < 0) || (*pnSize > xx_io_total_size(pEngine->device) - *pnOffset)) {
+        if ((*pnSize == -1) || (*pnSize > xx_io_total_size(pEngine->device) - *pnOffset)) {
             *pnSize = xx_io_total_size(pEngine->device) - *pnOffset;
         }
     }
@@ -357,6 +387,7 @@ static JSVal api_dispatch(JSCtx *pCtx, JSVal thisVal, int nArgc, JSVal *pArgv, v
 
     (void)thisVal;
 
+    if (pEngine->fileType == XFT_NE && die_engine_api_dispatch_ne(pEngine, id, &result)) return result;
     if (id >= A_getSize && id <= A_getListOfCompressionMethods) {
         if (die_engine_api_dispatch_binary(pEngine, pCtx, id, nArgc, pArgv, &result)) return result;
         if (die_engine_api_dispatch_msdos(pEngine, pCtx, id, nArgc, pArgv, &result)) return result;
@@ -382,7 +413,7 @@ static JSVal api_dispatch(JSCtx *pCtx, JSVal thisVal, int nArgc, JSVal *pArgv, v
         if (die_engine_api_dispatch_dex(pEngine, pCtx, id, nArgc, pArgv, &result)) return result;
     } else if (id >= A_isStringInTablePresent && id <= A_isNotePresent) {
         if (die_engine_api_dispatch_elf(pEngine, pCtx, id, nArgc, pArgv, &result)) return result;
-    } else if (id == A_getLibraryCurrentVersion) {
+    } else if (id >= A_getLibraryCurrentVersion && id <= A_isCommandPresent) {
         if (die_engine_api_dispatch_mach(pEngine, pCtx, id, nArgc, pArgv, &result)) return result;
     }
 
@@ -441,13 +472,33 @@ static JSVal fn_music_fmt(JSCtx *pCtx, JSVal thisVal, int nArgc, JSVal *pArgv, v
     return nArgc > 1 ? js_dup(pArgv[1]) : js_undefined();
 }
 
+/* A NUL that a rule read from the file must not cut the rest of a result. */
+static char *result_arg(JSCtx *pCtx, int nArgc, JSVal *pArgv, int nIndex)
+{
+    JSVal str;
+    CDBuf buf;
+    const char *pData;
+    size_t i, nLength;
+
+    if (nIndex >= nArgc) return cd_strdup("");
+    str = js_to_string(pCtx, pArgv[nIndex]);
+    pData = js_str_data(str);
+    nLength = js_str_len(str);
+    cdbuf_init(&buf);
+    for (i = 0; i < nLength; i++) {
+        if (pData[i]) cdbuf_append_ch(&buf, pData[i]);
+    }
+    js_release(pCtx, str);
+    return cdbuf_detach(&buf, NULL);
+}
+
 static JSVal fn_set_result(JSCtx *pCtx, JSVal thisVal, int nArgc, JSVal *pArgv, void *pUser)
 {
     DieEngine *pEngine = engine_of(pCtx);
     char *pType = arg_text(pCtx, nArgc, pArgv, 0);
-    char *pName = arg_text(pCtx, nArgc, pArgv, 1);
-    char *pVersion = arg_text(pCtx, nArgc, pArgv, 2);
-    char *pInfo = arg_text(pCtx, nArgc, pArgv, 3);
+    char *pName = result_arg(pCtx, nArgc, pArgv, 1);
+    char *pVersion = result_arg(pCtx, nArgc, pArgv, 2);
+    char *pInfo = result_arg(pCtx, nArgc, pArgv, 3);
 
     (void)thisVal;
     (void)pUser;
@@ -695,6 +746,37 @@ static JSVal fn_noop(JSCtx *pCtx, JSVal thisVal, int nArgc, JSVal *pArgv, void *
 
 /* ------------------------------------------------------- result handling */
 
+/* Script strings hold bytes: text read from a file is Latin-1 and may stand
+ * next to UTF-8 from the rules. A result is UTF-8 only, as in the reference:
+ * every byte that belongs to no UTF-8 character becomes its Latin-1 one. */
+static char *result_text(const char *pString)
+{
+    const unsigned char *p = (const unsigned char *)(pString ? pString : "");
+    CDBuf buf;
+
+    cdbuf_init(&buf);
+    while (*p) {
+        size_t nTail = 0, i;
+        if (*p >= 0xC2 && *p <= 0xDF) nTail = 1;
+        else if (*p >= 0xE0 && *p <= 0xEF) nTail = 2;
+        else if (*p >= 0xF0 && *p <= 0xF4) nTail = 3;
+        for (i = 1; i <= nTail && (p[i] & 0xC0) == 0x80; i++) {
+        }
+        if (nTail && i == nTail + 1 && !(*p == 0xE0 && p[1] < 0xA0) && !(*p == 0xED && p[1] > 0x9F) && !(*p == 0xF0 && p[1] < 0x90) &&
+            !(*p == 0xF4 && p[1] > 0x8F)) {
+            for (i = 0; i <= nTail; i++) cdbuf_append_ch(&buf, (char)*p++);
+        } else if (*p >= 0x80) {
+            cdbuf_append_ch(&buf, (char)(0xC0 | (*p >> 6)));
+            cdbuf_append_ch(&buf, (char)(0x80 | (*p & 0x3F)));
+            p++;
+        } else {
+            cdbuf_append_ch(&buf, (char)*p++);
+        }
+    }
+
+    return cdbuf_detach(&buf, NULL);
+}
+
 static void engine_add_result(DieEngine *pEngine, const char *pType, const char *pName, const char *pVersion, const char *pInfo, const char *pFormatId)
 {
     xx_scan_result *pResult = pEngine->pResult;
@@ -715,10 +797,10 @@ static void engine_add_result(DieEngine *pEngine, const char *pType, const char 
 
     pRecord = &pResult->pRecords[pResult->nCount++];
     die_engine_record_init(pEngine, pRecord);
-    pRecord->type = cd_strdup(pType);
-    pRecord->name = cd_strdup(pName);
-    pRecord->version = cd_strdup(pVersion);
-    pRecord->info = cd_strdup(pInfo);
+    pRecord->type = result_text(pType);
+    pRecord->name = result_text(pName);
+    pRecord->version = result_text(pVersion);
+    pRecord->info = result_text(pInfo);
     pRecord->format_id = pFormatId ? cd_strdup(pFormatId) : NULL;
     pRecord->source_ref = pEngine->pCurrentScriptPath ? cd_strdup(pEngine->pCurrentScriptPath) : NULL;
     pRecord->priority = xx_scan_type_to_prio(pType);

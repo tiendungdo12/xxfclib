@@ -225,6 +225,10 @@ void js_debug_exception(JSCtx *pCtx)
 static int debug_checkpoint(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
 {
     if (pCtx->bDebugAborted) return 0;
+    if (pCtx->nDebugBudget && !--pCtx->nDebugBudget) {
+        debug_abort(pCtx);
+        return 0;
+    }
     if (!pCtx->pDebugHook) return 1;
     pFrame->pDebug->pNode = pNode;
     pFrame->pDebug->pScope = pFrame->pScope;
@@ -462,6 +466,11 @@ static void scope_set_node(JSCtx *pCtx, JSScope *pScope, JSNode *pNode, JSVal va
     if (pHolder == NULL) {
         /* Implicit global, as in sloppy-mode ECMAScript. */
         pHolder = pCtx->pGlobal;
+    } else if (pProp->bSelf) {
+        JSObj *pFn = pCtx->pDebugFrame->pFunction;
+        js_release(pCtx, value);
+        if (pFn && pFn->bStrict) js_throw(pCtx, "TypeError: assignment to function name");
+        return;
     } else if (pHolder->cls != JCLASS_ARRAY) {
         /* Overwriting an existing entry of a plain object is all jsobj_put
          * would do here, and the entry is already in hand.                */
@@ -697,6 +706,17 @@ static JS_NOINLINE void set_indexed_property(JSCtx *pCtx, JSVal base, JSVal key,
 
 /* --------------------------------------------------------------- calling  */
 
+static int has_strict_directive(const JSNode *pBody)
+{
+    size_t i;
+    for (i = 0; pBody && i < pBody->nList; i++) {
+        JSNode *pStmt = pBody->ppList[i];
+        if (!pStmt || pStmt->type != N_EXPRSTMT || !pStmt->a || pStmt->a->type != N_STR) break;
+        if (pStmt->a->nNum == 10 && !xx_rt_memcmp(pStmt->a->pStr, "use strict", 10)) return 1;
+    }
+    return 0;
+}
+
 static JS_NOINLINE JSVal make_function(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
 {
     JSObj *pFn = jsobj_new(pCtx, JCLASS_FUNCTION, pCtx->pFunctionProto);
@@ -704,6 +724,8 @@ static JS_NOINLINE JSVal make_function(JSCtx *pCtx, JSNode *pNode, JSFrame *pFra
     JSVal values[3];
 
     pFn->pFnNode = pNode;
+    pFn->bStrict = has_strict_directive(pNode->b) ||
+                   (pFrame->pFunction ? pFrame->pFunction->bStrict : has_strict_directive(pNode->pSourceRoot));
     pFn->pScope = pFrame->pScope ? jsscope_ref(pFrame->pScope) : NULL;
     /* Programs stay retained while their runtime objects can execute. Keep
      * the immutable AST spelling instead of duplicating it for every closure. */
@@ -718,6 +740,44 @@ static JS_NOINLINE JSVal make_function(JSCtx *pCtx, JSNode *pNode, JSFrame *pFra
     jsobj_put_shape(pCtx, pFn, JS_SHAPE_FUNCTION, values);
 
     return jsval_obj(pFn);
+}
+
+static JSVal make_arguments(JSCtx *pCtx, JSObj *pFn, JSScope *pScope, int nArgc, JSVal *pArgv)
+{
+    JSObj *pArgs = jsobj_new(pCtx, JCLASS_ARGUMENTS, pCtx->pObjectProto);
+    JSNode *pParams = pFn->pFnNode->a;
+    JSVal arguments = jsval_obj(pArgs);
+    size_t i;
+
+    for (i = 0; i < (size_t)nArgc; i++) js_set_index(pCtx, arguments, (int64_t)i, js_dup(pArgv[i]));
+    jsobj_put_hidden_static(pCtx, pArgs, "length", js_num(nArgc));
+    if (pFn->bStrict) {
+        pArgs->bStrict = 1;
+        jsobj_put_hidden_static(pCtx, pArgs, "callee", js_undefined());
+        return arguments;
+    }
+    jsobj_put_hidden_static(pCtx, pArgs, "callee", jsval_obj(jsobj_ref(pFn)));
+
+    /* Only the last declaration of a name aliases its argument. Attach
+     * the mapping to the original property so deletion breaks the link. */
+    if (nArgc && pParams->nList) {
+        JSPropMap names;
+        jsprops_init(&names);
+        pArgs->pScope = jsscope_ref(pScope);
+        pArgs->pFnNode = pFn->pFnNode;
+        for (i = pParams->nList; i > 0; i--) {
+            JSNode *pParam = pParams->ppList[i - 1];
+            size_t nBefore = names.nLive;
+            jsprops_put_borrowed_hashed(pCtx, &names, pParam->pStr, pParam->nStrSize, pParam->nStrHash);
+            if (i <= (size_t)nArgc && names.nLive != nBefore) {
+                JSProp *pProp = &pArgs->props.pEntries[i - 1];
+                jsprop_store(pCtx, pProp, js_undefined());
+                pProp->nArgument = (uint32_t)i;
+            }
+        }
+        jsprops_free(pCtx, &names);
+    }
+    return arguments;
 }
 
 JSVal js_call_function(JSCtx *pCtx, JSObj *pFn, JSVal thisVal, int nArgc, JSVal *pArgv, int bConstruct)
@@ -844,16 +904,10 @@ JSVal js_call_function(JSCtx *pCtx, JSObj *pFn, JSVal thisVal, int nArgc, JSVal 
             JSProp *pEntries = pScope->pVars->props.pEntries;
 
             if (pLayout->nArgumentsSlot >= 0) {
-                JSVal arguments = js_new_array(pCtx);
-
-                for (i = 0; i < (size_t)nArgc; i++) {
-                    js_set_index(pCtx, arguments, (int64_t)i, js_dup(pArgv[i]));
-                }
-
-                jsprop_store(pCtx, &pEntries[pLayout->nArgumentsSlot], arguments);
+                jsprop_store(pCtx, &pEntries[pLayout->nArgumentsSlot], make_arguments(pCtx, pFn, pScope, nArgc, pArgv));
             }
 
-            if (pLayout->nSelfSlot >= 0) {
+            if (pLayout->nSelfSlot >= 0 && pEntries[pLayout->nSelfSlot].bSelf) {
                 jsprop_store(pCtx, &pEntries[pLayout->nSelfSlot], jsval_obj(jsobj_ref(pFn)));
             }
 
@@ -874,23 +928,7 @@ JSVal js_call_function(JSCtx *pCtx, JSObj *pFn, JSVal thisVal, int nArgc, JSVal 
             /* Identifier references to arguments/eval, including nested
              * closures, conservatively keep this activation's arguments. */
             if (pFn->pFnNode->bNeedsArguments) {
-                JSVal arguments = js_new_array(pCtx);
-
-                for (i = 0; i < (size_t)nArgc; i++) {
-                    js_set_index(pCtx, arguments, (int64_t)i, js_dup(pArgv[i]));
-                }
-
-                scope_declare(pCtx, pScope, "arguments", arguments);
-            }
-
-            /* Named function expressions can refer to themselves; a parameter
-             * of the same name shadows that binding, so it is declared first. */
-            if (pFn->pFnName && pFn->pFnName[0] && (pFn->pFnNode->nNum != 0)) {
-                if (pFn->bBorrowedFnName && pFn->pFnName == pFn->pFnNode->pStr) {
-                    scope_declare_node(pCtx, pScope, pFn->pFnNode, jsval_obj(jsobj_ref(pFn)));
-                } else {
-                    scope_declare(pCtx, pScope, pFn->pFnName, jsval_obj(jsobj_ref(pFn)));
-                }
+                scope_declare(pCtx, pScope, "arguments", make_arguments(pCtx, pFn, pScope, nArgc, pArgv));
             }
 
             for (i = 0; i < pParams->nList; i++) {
@@ -901,6 +939,15 @@ JSVal js_call_function(JSCtx *pCtx, JSObj *pFn, JSVal thisVal, int nArgc, JSVal 
 
             if (pFn->pFnNode->bNeedsHoist) {
                 hoist_prepared(pCtx, pFn->pFnNode->u1.pHoistPlan, pFn->pFnNode->b, &frame);
+            }
+            if (bSelfName) {
+                JSPropMap *pVars = &pScope->pVars->props;
+                size_t nSize = xx_rt_strlen(pFn->pFnName);
+                if (!jsprops_find(pVars, pFn->pFnName, nSize)) {
+                    JSProp *pSelf = jsprops_put(pCtx, pVars, pFn->pFnName, nSize);
+                    jsprop_store(pCtx, pSelf, jsval_obj(jsobj_ref(pFn)));
+                    pSelf->bSelf = 1;
+                }
             }
         }
 
@@ -1134,14 +1181,7 @@ static int compare_values(JSCtx *pCtx, JSVal left, JSVal right, JSOp op, int *pb
     primRight = js_to_primitive(pCtx, right, 0);
 
     if ((primLeft.tag == JT_STR) && (primRight.tag == JT_STR)) {
-        size_t nSizeA = primLeft.u.s->nSize;
-        size_t nSizeB = primRight.u.s->nSize;
-        size_t nMin = (nSizeA < nSizeB) ? nSizeA : nSizeB;
-        int nCmp = xx_rt_memcmp(primLeft.u.s->pData, primRight.u.s->pData, nMin);
-
-        if (nCmp == 0) {
-            nCmp = (nSizeA < nSizeB) ? -1 : ((nSizeA > nSizeB) ? 1 : 0);
-        }
+        int nCmp = js_string_compare(primLeft, primRight);
 
         switch (op) {
             case OP_LT: bResult = (nCmp < 0); break;
@@ -1406,6 +1446,20 @@ static JSVal borrow_callee(JSCtx *pCtx, JSFrame *pFrame, JSNode *pCallee, JSVal 
     return pProp->value;
 }
 
+/* A resolved non-function still evaluates its arguments, in order.
+ * An exception in an argument takes precedence over the call error. */
+static JS_NOINLINE JSVal call_non_function(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
+{
+    JSNode *pCallee = pNode->a;
+    size_t i;
+    for (i = 0; i < pNode->nList; i++) {
+        JSVal value = eval_expr(pCtx, pNode->ppList[i], pFrame);
+        js_release(pCtx, value);
+        if (pCtx->bException || pCtx->bDebugAborted) return js_undefined();
+    }
+    return js_throw(pCtx, "TypeError: %s is not a function (line %d)", (pCallee->type == N_MEMBER || pCallee->type == N_IDENT) ? pCallee->pStr : "expression", pNode->nLine);
+}
+
 static JS_NOINLINE JSVal eval_call(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, JSRef *pAppendRef)
 {
     JSVal thisVal = js_undefined();
@@ -1479,18 +1533,10 @@ static JS_NOINLINE JSVal eval_call(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, 
     }
 
     if (!js_is_callable(fn)) {
-        const char *pName = "expression";
-
-        if (pCallee->type == N_MEMBER) {
-            pName = pCallee->pStr;
-        } else if (pCallee->type == N_IDENT) {
-            pName = pCallee->pStr;
-        }
-
+        result = call_non_function(pCtx, pNode, pFrame);
         js_release(pCtx, thisVal);
         js_release(pCtx, fn);
-
-        return js_throw(pCtx, "TypeError: %s is not a function (line %d)", pName, pNode->nLine);
+        return result;
     }
 
     if (pNode->nList > JS_LOCAL_ARGS) {
@@ -1862,6 +1908,16 @@ static JSVal eval_update(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
     return js_num(nOld);
 }
 
+static int delete_member(JSCtx *pCtx, JSFrame *pFrame, JSObj *pObj, const char *pKey)
+{
+    if (pObj->cls == JCLASS_ARGUMENTS && pObj->bStrict && !xx_rt_strcmp(pKey, "callee")) {
+        if (pFrame->pFunction && pFrame->pFunction->bStrict) js_throw(pCtx, "TypeError: strict arguments.callee");
+        return 0;
+    }
+    jsobj_del(pCtx, pObj, pKey);
+    return 1;
+}
+
 static JS_NOINLINE JSVal eval_unary(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
 {
     if (pNode->op == OP_TYPEOF) {
@@ -1896,19 +1952,20 @@ static JS_NOINLINE JSVal eval_unary(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
 
     if (pNode->op == OP_DELETE) {
         JSNode *pTarget = pNode->a;
+        int bDeleted = 1;
 
         if (pTarget->type == N_MEMBER) {
             JSVal base = eval_expr(pCtx, pTarget->a, pFrame);
 
             if ((!pCtx->bException) && (base.tag == JT_OBJ)) {
-                jsobj_del(pCtx, base.u.o, pTarget->pStr);
+                bDeleted = delete_member(pCtx, pFrame, base.u.o, pTarget->pStr);
             }
 
             js_release(pCtx, base);
 
             /* Sloppy-mode delete reports success even for a property that was
                not there, which is what the index form below does as well. */
-            return js_bool(1);
+            return js_bool(bDeleted);
         }
 
         if (pTarget->type == N_INDEX) {
@@ -1923,14 +1980,14 @@ static JS_NOINLINE JSVal eval_unary(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
                 char sScratch[KEY_SCRATCH_SIZE];
                 char *pKey = key_from_value(pCtx, key, NULL, sScratch);
 
-                jsobj_del(pCtx, base.u.o, pKey);
+                bDeleted = delete_member(pCtx, pFrame, base.u.o, pKey);
                 key_release(pKey, sScratch, key);
             }
 
             js_release(pCtx, key);
             js_release(pCtx, base);
 
-            return js_bool(1);
+            return js_bool(bDeleted);
         }
 
         return js_bool(1);
@@ -2362,10 +2419,10 @@ static JSCompletion exec_block_list(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
     return completion_normal();
 }
 
-static int loop_break(JSCompletion *pCompletion, const char *pLabel, JSCompletion *pOut)
+static int loop_break(JSCompletion *pCompletion, const JSNode *pLabel, JSCompletion *pOut)
 {
     if (pCompletion->type == CT_BREAK) {
-        if ((pCompletion->pLabel == NULL) || (pLabel && (xx_rt_strcmp(pCompletion->pLabel, pLabel) == 0))) {
+        if ((pCompletion->pLabel == NULL) || js_label_matches(pLabel, pCompletion->pLabel)) {
             *pOut = completion_normal();
 
             return 1;
@@ -2383,7 +2440,7 @@ static int loop_break(JSCompletion *pCompletion, const char *pLabel, JSCompletio
     }
 
     if (pCompletion->type == CT_CONTINUE) {
-        if ((pCompletion->pLabel != NULL) && (!(pLabel && (xx_rt_strcmp(pCompletion->pLabel, pLabel) == 0)))) {
+        if ((pCompletion->pLabel != NULL) && !js_label_matches(pLabel, pCompletion->pLabel)) {
             *pOut = *pCompletion;
 
             return 1;
@@ -2393,16 +2450,16 @@ static int loop_break(JSCompletion *pCompletion, const char *pLabel, JSCompletio
     return 0;
 }
 
-static JSCompletion exec_stmt_labeled(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const char *pLabel);
+static JSCompletion exec_stmt_labeled(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const JSNode *pLabel);
 
 static JSCompletion exec_stmt(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
 {
     return exec_stmt_labeled(pCtx, pNode, pFrame, NULL);
 }
 
-JS_FORCEINLINE JSCompletion exec_stmt_node(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const char *pLabel);
+JS_FORCEINLINE JSCompletion exec_stmt_node(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const JSNode *pLabel);
 
-static JSCompletion exec_stmt_labeled(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const char *pLabel)
+static JSCompletion exec_stmt_labeled(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const JSNode *pLabel)
 {
     JSCompletion completion;
 
@@ -2423,7 +2480,7 @@ static JSCompletion exec_stmt_labeled(JSCtx *pCtx, JSNode *pNode, JSFrame *pFram
     return completion;
 }
 
-static JS_NOINLINE JSCompletion exec_forin(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const char *pLabel)
+static JS_NOINLINE JSCompletion exec_forin(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const JSNode *pLabel)
 {
     JSVal object = eval_expr(pCtx, pNode->b, pFrame);
     JSVal keys;
@@ -2502,7 +2559,7 @@ static JS_NOINLINE JSCompletion exec_forin(JSCtx *pCtx, JSNode *pNode, JSFrame *
     return completion_normal();
 }
 
-static JS_NOINLINE JSCompletion exec_try(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const char *pLabel)
+static JS_NOINLINE JSCompletion exec_try(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const JSNode *pLabel)
 {
     (void)pLabel;
     JSCompletion result = exec_stmt(pCtx, pNode->a, pFrame);
@@ -2578,7 +2635,7 @@ static JS_NOINLINE JSCompletion exec_try(JSCtx *pCtx, JSNode *pNode, JSFrame *pF
     return result;
 }
 
-static JS_NOINLINE JSCompletion exec_switch(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const char *pLabel)
+static JS_NOINLINE JSCompletion exec_switch(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const JSNode *pLabel)
 {
     (void)pLabel;
     JSVal discriminant = eval_expr(pCtx, pNode->a, pFrame);
@@ -2647,7 +2704,7 @@ static JS_NOINLINE JSCompletion exec_switch(JSCtx *pCtx, JSNode *pNode, JSFrame 
     return completion_normal();
 }
 
-JS_FORCEINLINE JSCompletion exec_stmt_node(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const char *pLabel)
+JS_FORCEINLINE JSCompletion exec_stmt_node(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame, const JSNode *pLabel)
 {
     JSCompletion completion = completion_normal();
 
@@ -2856,7 +2913,7 @@ JS_FORCEINLINE JSCompletion exec_stmt_node(JSCtx *pCtx, JSNode *pNode, JSFrame *
         case N_SWITCH: return exec_switch(pCtx, pNode, pFrame, pLabel);
 
         case N_LABELED: {
-            JSCompletion body = exec_stmt_labeled(pCtx, pNode->a, pFrame, pNode->pStr);
+            JSCompletion body = exec_stmt_labeled(pCtx, pNode->a, pFrame, pLabel ? pLabel : pNode);
 
             if ((body.type == CT_BREAK) && body.pLabel && (xx_rt_strcmp(body.pLabel, pNode->pStr) == 0)) {
                 js_release(pCtx, body.value);
@@ -2987,15 +3044,6 @@ JS_FORCEINLINE JSVal vm_get_var(JSCtx *pCtx, JSFrame *pFrame, JSNode *pNode)
         return js_throw(pCtx, "ReferenceError: %s is not defined (line %d)", pNode->pStr, pNode->nLine);
     }
     return value;
-}
-
-/* Whether fn can be called; if not, reports the call pNode makes. */
-static int vm_callable(JSCtx *pCtx, JSVal fn, JSNode *pNode)
-{
-    JSNode *pCallee = pNode->a;
-    if (js_is_callable(fn)) return 1;
-    js_throw(pCtx, "TypeError: %s is not a function (line %d)", (pCallee->type == N_MEMBER || pCallee->type == N_IDENT) ? pCallee->pStr : "expression", pNode->nLine);
-    return 0;
 }
 
 /* The compound assignment whose reference, current value and operand are at
@@ -3386,7 +3434,8 @@ next:
             fn = get_member(pCtx, a, pNode->a);
             T[p->d] = a;
             T[p->d + 1] = fn;
-            if (pCtx->bException || !vm_callable(pCtx, fn, pNode)) goto drop2;
+            if (pCtx->bException) goto drop2;
+            if (!js_is_callable(fn)) goto not_callable;
             NEXT;
         }
         OP(METHODV) : {
@@ -3396,7 +3445,8 @@ next:
             if (pCtx->bException) goto drop1;
             fn = get_member(pCtx, a, pNode->a);
             T[p->d + 1] = fn;
-            if (pCtx->bException || !vm_callable(pCtx, fn, pNode)) goto drop2;
+            if (pCtx->bException) goto drop2;
+            if (!js_is_callable(fn)) goto not_callable;
             NEXT;
         }
         OP(METHODI) : {
@@ -3405,7 +3455,8 @@ next:
             fn = vm_get_index(pCtx, T[p->d], key);
             js_release(pCtx, key);
             T[p->d + 1] = fn;
-            if (pCtx->bException || !vm_callable(pCtx, fn, NODE)) goto drop2;
+            if (pCtx->bException) goto drop2;
+            if (!js_is_callable(fn)) goto not_callable;
             NEXT;
         }
         OP(FNVAR) : {
@@ -3413,7 +3464,8 @@ next:
             JSVal fn = vm_get_var(pCtx, pFrame, pNode->a);
             T[p->d] = js_undefined();
             T[p->d + 1] = fn;
-            if (pCtx->bException || !vm_callable(pCtx, fn, pNode)) goto drop2;
+            if (pCtx->bException) goto drop2;
+            if (!js_is_callable(fn)) goto not_callable;
             NEXT;
         }
         OP(FNVAL) : {
@@ -3421,7 +3473,7 @@ next:
             fn = TAKE_A(fn);
             T[p->d] = js_undefined();
             T[p->d + 1] = fn;
-            if (!vm_callable(pCtx, fn, NODE)) goto drop2;
+            if (!js_is_callable(fn)) goto not_callable;
             NEXT;
         }
         OP(CALL) : {
@@ -3521,6 +3573,7 @@ next:
             a = TAKE_A(a);
             if (p->x & 1) T[p->d] = js_dup(a);
             scope_set_node(pCtx, pFrame->pScope, NODE, a);
+            if (pCtx->bException) goto keep1;
             NEXT;
         }
         OP(SETMEM) : {
@@ -3529,6 +3582,7 @@ next:
             FREE_A(a);
             if (p->x & 1) T[p->d] = TAKE_B(b);
             else FREE_B(b);
+            if (pCtx->bException) goto keep1;
             NEXT;
         }
         OP(SETIDX) : {
@@ -3735,6 +3789,9 @@ compare: {
     if (bResult == p->x) JUMP;
     NEXT;
 }
+not_callable:
+    DEPTH;
+    call_non_function(pCtx, NODE, pFrame);
 drop2:
     js_release(pCtx, T[p->d + 1]);
 drop1:
@@ -3805,6 +3862,79 @@ static JSCompletion exec_body(JSCtx *pCtx, JSNode *pNode, JSFrame *pFrame)
 }
 
 /* ---------------------------------------------------------------- driver  */
+
+JSVal js_debug_run(JSCtx *pCtx, JSNode *pProgram, size_t nFrame)
+{
+    JSDebugFrameState *pTarget = debug_frame_at(pCtx, nFrame);
+    JSFrame frame;
+    JSDebugFrameState debug;
+    JSVal result = js_undefined();
+    size_t i;
+
+    if (!pTarget) return result;
+    frame.pScope = pTarget->pScope;
+    frame.thisVal = js_dup(pTarget->thisVal);
+    frame.pFunction = pTarget->pFunction;
+    frame.pDebug = &debug;
+    debug_push(pCtx, &debug, frame.pScope, frame.pFunction, frame.thisVal, pProgram);
+    hoist_prepared(pCtx, pProgram->u1.pHoistPlan, pProgram, &frame);
+    for (i = 0; i < pProgram->nList && !pCtx->bException && !pCtx->bDebugAborted; i++) {
+        JSNode *pStatement = pProgram->ppList[i];
+        if (i + 1 == pProgram->nList && pStatement->type == N_EXPRSTMT) result = eval_expr(pCtx, pStatement->a, &frame);
+        else {
+            JSCompletion completion = exec_stmt(pCtx, pStatement, &frame);
+            js_release(pCtx, completion.value);
+            if (completion.type != CT_NORMAL) break;
+        }
+    }
+    pCtx->pDebugFrame = debug.pPrevious;
+    js_release(pCtx, frame.thisVal);
+    return result;
+}
+
+size_t js_debug_property_count(JSCtx *pCtx, JSVal object)
+{
+    size_t i, nCount = 0;
+    if (!pCtx || object.tag != JT_OBJ) return 0;
+    if (js_is_array(object)) nCount = (size_t)js_array_length(pCtx, object);
+    for (i = 0; i < object.u.o->props.nSize; i++) {
+        JSProp *pProp = &object.u.o->props.pEntries[i];
+        int64_t nIndex;
+        if (!pProp->bDeleted && !(js_is_array(object) && js_is_array_index(pProp->pKey, pProp->nKeySize, &nIndex))) nCount++;
+    }
+    return nCount;
+}
+
+int js_debug_property(JSCtx *pCtx, JSVal object, size_t nProperty, char *pName, size_t nNameSize, JSVal *pValue)
+{
+    size_t i;
+    if (pName && nNameSize) pName[0] = 0;
+    if (pValue) *pValue = js_undefined();
+    if (!pCtx || object.tag != JT_OBJ) return 0;
+    if (js_is_array(object)) {
+        size_t nLength = (size_t)js_array_length(pCtx, object);
+        if (nProperty < nLength) {
+            if (pName && nNameSize) xx_rt_snprintf(pName, nNameSize, "%llu", (unsigned long long)nProperty);
+            if (pValue) *pValue = js_get_index(pCtx, object, (int64_t)nProperty);
+            return 1;
+        }
+        nProperty -= nLength;
+    }
+    for (i = 0; i < object.u.o->props.nSize; i++) {
+        JSProp *pProp = &object.u.o->props.pEntries[i];
+        int64_t nIndex;
+        if (pProp->bDeleted || (js_is_array(object) && js_is_array_index(pProp->pKey, pProp->nKeySize, &nIndex))) continue;
+        if (nProperty--) continue;
+        if (pName && nNameSize) {
+            size_t nCopy = pProp->nKeySize < nNameSize - 1 ? pProp->nKeySize : nNameSize - 1;
+            xx_rt_memcpy(pName, pProp->pKey, nCopy);
+            pName[nCopy] = 0;
+        }
+        if (pValue) *pValue = js_dup(pProp->value);
+        return 1;
+    }
+    return 0;
+}
 
 JSVal js_run_program(JSCtx *pCtx, JSNode *pProgram, JSScope *pScope, JSVal thisVal)
 {

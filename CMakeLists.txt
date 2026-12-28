@@ -88,6 +88,7 @@ option(XXFC_STATIC_NO_CRT "Build the static archive so it can be linked with /NO
 option(XXFC_SHARED_NO_CRT "Build the MSVC x64 shared library without the C runtime" ON)
 option(XXFC_BUILD_DIE_ENGINE "Also build die_engine, a static library holding only the DIE signature engine" ON)
 option(XXFC_BUILD_NFD_ENGINE "Also build nfd_engine, the built-in Nauz File Detector engine" ON)
+option(XXFC_BUILD_NFD_ENGINE_TESTS "Build standalone NFD C API tests" OFF)
 option(XXFC_DIE_ENGINE_TAR_ONLY_WRITING "Keep only TAR archive creation in the focused DIE engine" OFF)
 
 set(XXFC_MSVC_X64 FALSE)
@@ -3414,6 +3415,9 @@ set(XXFCLIB_SOURCES
     src/formats/executable/ne/xx_ne.c
     src/formats/executable/ne/xx_ne_extractor.c
     src/formats/executable/le/xx_le.c
+    src/formats/executable/cpp/xx_cpp_classes.c
+    src/formats/executable/cpp/xx_cpp_eh.c
+    src/formats/executable/cpp/xx_cpp_old_classes.c
     src/formats/executable/le/xx_linear_records.c
     src/formats/executable/coff_object/xx_coff_inspect.c
     src/formats/executable/aout/xx_aout_records.c
@@ -6087,6 +6091,12 @@ if(XXFC_BUILD_NFD_ENGINE)
     endif()
     add_library(xxfclib::nfd_engine ALIAS nfd_engine)
     list(APPEND XXFCLIB_INSTALL_TARGETS nfd_engine)
+    if(XXFC_BUILD_NFD_ENGINE_TESTS OR (XXFC_BUILD_TESTS AND NOT XXFC_STATIC_NO_CRT))
+        enable_testing()
+        add_executable(test_nfd_engine tests/nfd_engine/test_nfd_engine.c)
+        target_link_libraries(test_nfd_engine PRIVATE xxfclib::nfd_engine)
+        add_test(NAME test_nfd_engine COMMAND test_nfd_engine)
+    endif()
 endif()
 
 if(TARGET xxfclib_no_crt_runtime)
@@ -6623,3 +6633,5 @@ include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xxfclib_elf_import_export_tests.cmake
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xxfclib_macho_core_tests.cmake")
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xxfclib_macho_records_tests.cmake")
+
+include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xxfclib_pd_utf8_tests.cmake")
