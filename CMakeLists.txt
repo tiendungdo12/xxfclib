@@ -16,7 +16,11 @@ project(xxfclib
 # The private include path lists every format directory. With Ninja, pass
 # compiler options in response files so that command lines stay under the
 # 32 KiB Windows limit however deep the checkout is. MSBuild already does.
-set(CMAKE_NINJA_FORCE_RESPONSE_FILE ON)
+# This setting also affects the archiver. Apple ar treats @file as a
+# literal input name, so keep Ninja's defaults outside Windows builds.
+if(WIN32 OR CMAKE_HOST_WIN32)
+    set(CMAKE_NINJA_FORCE_RESPONSE_FILE ON)
+endif()
 
 include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/xxfclib_streams.cmake")
 
@@ -24,6 +28,14 @@ option(XXFC_BUILD_TRANSLATION_TESTS "Build standalone PO translation regression 
 if(XXFC_BUILD_TRANSLATION_TESTS)
     enable_testing()
     add_subdirectory(tests/translation)
+endif()
+
+option(XXFC_BUILD_IO_TESTS "Build focused filesystem I/O tests" OFF)
+if(UNIX AND (XXFC_BUILD_IO_TESTS OR XXFC_BUILD_TESTS))
+    enable_testing()
+    add_executable(test_io_posix_dirs tests/test_io_posix_dirs.c)
+    target_link_libraries(test_io_posix_dirs PRIVATE xxfclib::xxfclib)
+    add_test(NAME test_io_posix_dirs COMMAND test_io_posix_dirs)
 endif()
 
 if(NOT DEFINED XXFC_BUILD_PROFILE)
@@ -5343,7 +5355,6 @@ list(APPEND XXFCLIB_SOURCES
     src/formats/document/ue2_documents/xx_ue2_documents.c
     src/formats/document/microsoft_lit/xx_microsoft_lit.c
     src/formats/game/ue2_games/xx_ue2_games.c
-    src/formats/database/sqlite_sql/xx_sqlite_sql.c
     src/formats/database/sqlite_sql/xx_sqlite_amalgamation.c
     src/formats/archive/chromium_pak/xx_chromium_pak.c
     src/formats/image/windows_thumbnail_cache/xx_windows_thumbnail_cache.c)
